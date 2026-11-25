@@ -245,6 +245,11 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
       <label>Fecha emisión</label>
       <input type="text" id="fecha"/>
     </div>
+    <div class="cg">
+      <label>Proforma mensual</label>
+      <button class="tbtn" id="btn-mens" onclick="abrirModalMensual()" style="justify-content:center;padding:8px 10px;">📅 Elegir transportistas</button>
+      <div class="sem-hint" id="mens-hint"></div>
+    </div>
     <button class="btn-gen" onclick="generar()">Generar Proformas</button>
   </div>
 
@@ -374,6 +379,22 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
   </div>
 </div>
 
+<!-- MODAL PROFORMA MENSUAL -->
+<div class="ov" id="ov-mens">
+  <div class="modal" style="max-width:520px;">
+    <div class="mhdr"><span>📅 Proforma mensual (agrupa semanas)</span><button onclick="cerrar('ov-mens')">✕</button></div>
+    <div class="mbody">
+      <div style="margin-bottom:10px;">Los transportistas marcados recibirán <b>una sola proforma por mes</b> con todas sus semanas. El resto sigue con proforma semanal.</div>
+      <div id="mens-list" style="display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto;padding:8px 10px;border:1.5px solid var(--bo);border-radius:6px;background:var(--wh);"></div>
+      <div class="note">La selección queda recordada en este navegador para las próximas cargas. El mes de cada semana se define por su lunes, igual que en las proformas semanales.</div>
+    </div>
+    <div class="mfoot">
+      <button class="bcls" onclick="cerrar('ov-mens')">Cancelar</button>
+      <button class="bok" onclick="guardarMensual()">Aplicar</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL GUÍAS -->
 <div class="ov" id="ov-guias">
   <div class="modal" style="max-width:520px;">
@@ -426,6 +447,8 @@ let rawRows = [];        // todas las filas válidas del Excel
 let rowsNuevas = [];     // filas no registradas previamente
 let originalAoa = [], originalHdrIdx = 0, originalHdrs = [], nombreArchivo = '';
 let semanaRangos = {};
+let provMensuales = new Set(); // transportistas con proforma mensual
+try { provMensuales = new Set(JSON.parse(localStorage.getItem('pf_mensuales') || '[]')); } catch (e) {}
 let pfs = [];            // proformas en vista previa (generadas, aún no o recién guardadas)
 let historial = [];      // resumen de proformas en Firestore
 let detalleCache = {};   // folio -> detalle
@@ -726,7 +749,44 @@ function poblarControles() {
   });
   actualizarHintSemana();
   document.getElementById('ctrl').classList.toggle('on', rowsNuevas.length > 0);
+  actualizarHintMensual();
 }
+
+/* ═══════════════ PROFORMA MENSUAL ═══════════════ */
+function abrirModalMensual() {
+  const provs = [...new Set(rowsNuevas.map(r => str(r['PROVEEDOR'])).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  if (!provs.length) { status('Primero carga un archivo Excel.', 'err'); return; }
+  document.getElementById('mens-list').innerHTML = provs.map((p, i) => {
+    const nSem = new Set(rowsNuevas.filter(r => str(r['PROVEEDOR']) === p).map(r => str(r['SEMANA']))).size;
+    return `<label style="display:flex;align-items:center;gap:8px;font-size:.85rem;cursor:pointer;">
+      <input type="checkbox" value="${esc(p)}" ${provMensuales.has(p) ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--gl)">
+      <span style="flex:1">${esc(p)}</span><span style="font-size:.72rem;color:var(--mu)">${nSem} semana(s)</span></label>`;
+  }).join('');
+  document.getElementById('ov-mens').classList.add('open');
+}
+function guardarMensual() {
+  const visibles = [...document.querySelectorAll('#mens-list input')];
+  visibles.forEach(c => c.checked ? provMensuales.add(c.value) : provMensuales.delete(c.value));
+  try { localStorage.setItem('pf_mensuales', JSON.stringify([...provMensuales])); } catch (e) {}
+  cerrar('ov-mens');
+  actualizarHintMensual();
+  if (pfs.some(p => !p.guardada)) status('Selección mensual actualizada. Vuelve a presionar "Generar Proformas" para aplicarla.', 'info');
+}
+function actualizarHintMensual() {
+  const enArchivo = new Set(rowsNuevas.map(r => str(r['PROVEEDOR'])));
+  const n = [...provMensuales].filter(p => enArchivo.has(p)).length;
+  document.getElementById('mens-hint').textContent = n ? '✓ ' + n + ' transportista(s) mensual(es)' : '';
+}
+// Mes de una fila según el lunes de su semana (o la fecha de ingreso)
+function mesDeFila(r) {
+  const rg = semanaRangos[Number(r['SEMANA'])];
+  const d = rg ? lunesDe(new Date(rg.desde)) : parseFechaFlexible(str(r['Fecha Ing']));
+  return d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') : 'SIN-MES';
+}
+// Texto de semana(s) de una proforma: "44" o "40-44"
+function semTxtCorto(p) { return p.semanaTxt || String(p.semana); }
+function semTxtLargo(p) { return ((p.semanas && p.semanas.length > 1) ? 'Semanas ' : 'Semana ') + semTxtCorto(p); }
+function semanasDe(p) { return (p.semanas && p.semanas.length) ? p.semanas.map(String) : [String(p.semana)]; }
 
 /* ═══════════════ GENERAR (misma lógica de agrupación y cálculo) ═══════════════ */
 function generar() {
@@ -740,12 +800,15 @@ function generar() {
   // El folio definitivo lo asigna la app al guardar.
   const tieneNum = r => { const v = str(r['N° PROF']); return v !== '' && !isNaN(Number(v)) && Number(v) > 0; };
   const grupos = {};
+  const claveMensual = r => provMensuales.has(str(r['PROVEEDOR'])) ? (str(r['PROVEEDOR']) + '||MES||' + mesDeFila(r)) : null;
   rowsNuevas.filter(r => str(r['CONCEPTO']).toUpperCase() !== 'CARGUIO').forEach(r => {
-    const k = tieneNum(r) ? ('N' + Number(r['N° PROF'])) : (str(r['PROVEEDOR']) + '||' + str(r['SEMANA']));
+    const k = tieneNum(r) ? ('N' + Number(r['N° PROF'])) : (claveMensual(r) || (str(r['PROVEEDOR']) + '||' + str(r['SEMANA'])));
     (grupos[k] = grupos[k] || []).push(r);
   });
   rowsNuevas.filter(r => str(r['CONCEPTO']).toUpperCase() === 'CARGUIO').forEach(r => {
     if (tieneNum(r)) { const k = 'N' + Number(r['N° PROF']); (grupos[k] = grupos[k] || []).push(r); return; }
+    const km = claveMensual(r);
+    if (km) { (grupos[km] = grupos[km] || []).push(r); return; }
     const prov = str(r['PROVEEDOR']), sem = str(r['SEMANA']);
     const matchKey = Object.keys(grupos).find(k => grupos[k].length && str(grupos[k][0]['PROVEEDOR']) === prov && str(grupos[k][0]['SEMANA']) === sem);
     if (matchKey) grupos[matchKey].push(r);
@@ -759,18 +822,20 @@ function generar() {
     return pf;
   });
   lista = lista.filter(pf => {
-    if (semFilt !== 'TODAS' && pf.semana !== Number(semFilt)) return false;
+    if (semFilt !== 'TODAS' && !pf.semanas.includes(Number(semFilt))) return false;
     if (concFilt !== 'TODAS' && !pf._rows.some(r => str(r['CONCEPTO']).toUpperCase() === concFilt)) return false;
     return true;
   });
   if (!lista.length) { status('No hay datos para los filtros seleccionados.', 'err'); return; }
 
-  lista.sort((a, b) => (a.semana - b.semana) || a.proveedor.localeCompare(b.proveedor, 'es'));
+  lista.sort((a, b) => (a.fechaRef || '').localeCompare(b.fechaRef || '') || (a.semana - b.semana) || a.proveedor.localeCompare(b.proveedor, 'es'));
+  const nMens = lista.filter(p => p.semanas.length > 1).length;
   lista.forEach(p => { p._sel = true; p.guardada = false; });
   pfs = lista;
   renumerarProvisionales();
   document.getElementById('chk-all').checked = true;
   mostrar();
+  if (nMens) status('✓ ' + lista.length + ' proforma(s) generada(s), ' + nMens + ' de ellas agrupan varias semanas (mensual).', 'ok');
 }
 
 function construirProforma(rows, fecha, mesDefault) {
@@ -822,7 +887,8 @@ function construirProforma(rows, fecha, mesDefault) {
       origen: str(r['Rol Predio']) || str(r['ROL']) || '',
       destino: str(r['Nombre Destino']) || str(r['DESTINO']) || str(r['Destino']) || '',
       precioFlete: pfCol > 0 ? pfCol : precioCalc,
-      desdeHasta: str(r['DESDE-HASTA'])
+      desdeHasta: str(r['DESDE-HASTA']),
+      semana: Number(r['SEMANA']) || 0
     };
   }).sort((a, b) => {
     const fa = parseFechaFlexible(a.fecha), fb = parseFechaFlexible(b.fecha);
@@ -830,21 +896,28 @@ function construirProforma(rows, fecha, mesDefault) {
     return String(a.numGD).localeCompare(String(b.numGD), undefined, { numeric: true });
   });
 
-  const rg = semanaRangos[semNum];
-  let mesPf = mesDefault, fechaRef = '', fechaHasta = '';
-  if (rg) {
-    const lunes = lunesDe(new Date(rg.desde));
-    const dom = new Date(lunes); dom.setDate(lunes.getDate() + 6);
+  // Semanas incluidas (una en la proforma semanal, varias en la mensual), ordenadas por fecha
+  const ordSem = n => semanaRangos[n] ? semanaRangos[n].desde.getTime() : n;
+  const semanas = [...new Set(rows.map(r => Number(r['SEMANA'])).filter(n => n > 0))].sort((a, b) => ordSem(a) - ordSem(b));
+  if (!semanas.length) semanas.push(semNum || 0);
+  const rgIni = semanaRangos[semanas[0]], rgFin = semanaRangos[semanas[semanas.length - 1]];
+  let mesPf = mesDefault, fechaRef = '', fechaHasta = '', semanaRango = fmtRango(semanas[0]);
+  if (rgIni && rgFin) {
+    const lunes = lunesDe(new Date(rgIni.desde));
+    const dom = lunesDe(new Date(rgFin.desde)); dom.setDate(dom.getDate() + 6);
     mesPf = MESES[lunes.getMonth()].toUpperCase() + ' ' + lunes.getFullYear();
     fechaRef = isoFecha(lunes); fechaHasta = isoFecha(dom);
+    semanaRango = 'del ' + fmtFecha(lunes) + ' al ' + fmtFecha(dom);
   }
 
   return {
     num: 0,
     proveedor: str(r0['PROVEEDOR']),
     concepto:  str(r0['CONCEPTO']),
-    semana: semNum,
-    semanaRango: fmtRango(semNum),
+    semana: semanas[0],
+    semanas,
+    semanaTxt: semanas.length > 1 ? resumirSemanas(semanas) : String(semanas[0]),
+    semanaRango,
     razon: str(r0['RAZON SOCIAL']), rut: str(r0['RUT']), dir: str(r0['DIRECCION']),
     comuna: str(r0['COMUNA']), tel: str(r0['TELEFONO']), giro: str(r0['GIRO']), email: str(r0['E-MAIL']),
     guias: [...new Set(rows.map(r => str(r['NºG/D'])).filter(Boolean))].join(', '),
@@ -891,7 +964,8 @@ function mostrar() {
   const list = document.getElementById('pflist');
   list.innerHTML = '';
   pfs.forEach((pf, i) => {
-    const semTxt = 'Sem. ' + pf.semana + (pf.semanaRango ? ' · ' + pf.semanaRango : '');
+    const semTxt = 'Sem. ' + semTxtCorto(pf) + (pf.semanaRango ? ' · ' + pf.semanaRango : '');
+    const esMens = pf.semanas && pf.semanas.length > 1;
     const d = document.createElement('div');
     d.className = 'pfi' + (pf.guardada ? ' saved' : '');
     d.innerHTML = `
@@ -899,7 +973,7 @@ function mostrar() {
         : `<input type="checkbox" ${pf._sel ? 'checked' : ''} ${pf._conflicto ? 'disabled' : ''} onchange="pfs[${i}]._sel=this.checked;actualizarBtnGuardar()">`}
       <div class="pfnum" ${pf._conflicto && !pf.guardada ? 'style="color:var(--red)"' : ''}>${pf.num}<small>${pf.guardada ? 'Guardada' : pf.folioFijo ? (pf._conflicto ? 'Ya existe' : 'Folio Excel') : 'Automático'}</small></div>
       <div class="pfinfo">
-        <div class="pfprov">${esc(pf.proveedor)}${pf._conflicto && !pf.guardada ? ` &nbsp;<span class="badge" style="background:var(--redbg);color:var(--red)">El folio ${pf.folioFijo} ya está guardado</span>` : ''}</div>
+        <div class="pfprov">${esc(pf.proveedor)}${esMens ? ' &nbsp;<span class="badge b-prov">Mensual</span>' : ''}${pf._conflicto && !pf.guardada ? ` &nbsp;<span class="badge" style="background:var(--redbg);color:var(--red)">El folio ${pf.folioFijo} ya está guardado</span>` : ''}</div>
         <div class="pfmeta">${esc(pf.concepto || 'FLETE')} · ${semTxt} · ${pf.lineas.length} trayecto(s) · ${pf.guiasDetalle.length} guía(s)</div>
       </div>
       <div class="pftot"><div class="tl">Total</div>$${fmtSD(pf.total)}</div>
@@ -1014,6 +1088,17 @@ async function guardarProformas(sel) {
   status('✓ ' + sel.length + ' proforma(s) guardada(s): folios ' + resumirFolios(asign) + '.', 'ok');
 }
 
+// "40-44" respetando el orden recibido (sirve también al cruzar de año: 52-1)
+function resumirSemanas(lista) {
+  const out = [];
+  for (let i = 0; i < lista.length; i++) {
+    let j = i;
+    while (j + 1 < lista.length && (lista[j + 1] === lista[j] + 1 || (lista[j] >= 52 && lista[j + 1] === 1))) j++;
+    out.push(i === j ? String(lista[i]) : lista[i] + '-' + lista[j]); i = j;
+  }
+  return out.join(', ');
+}
+
 // "10001-10005, 10010" a partir de una lista de números
 function resumirFolios(lista) {
   const a = [...new Set(lista)].sort((x, y) => x - y), out = [];
@@ -1091,7 +1176,7 @@ async function aplicarFacturasExcel() {
 
 function resumenDoc(p, folio, user) {
   return {
-    folio, proveedor: p.proveedor, concepto: p.concepto, semana: p.semana, semanaRango: p.semanaRango,
+    folio, proveedor: p.proveedor, concepto: p.concepto, semana: p.semana, semanas: p.semanas, semanaTxt: p.semanaTxt, semanaRango: p.semanaRango,
     razon: p.razon, rut: p.rut, dir: p.dir, comuna: p.comuna, tel: p.tel, giro: p.giro, email: p.email,
     neto: Math.round(p.neto), iva: Math.round(p.iva), total: Math.round(p.total),
     nLineas: p.lineas.length, nGuias: p.guiasDetalle.length,
@@ -1148,7 +1233,7 @@ function poblarFiltrosHistorial() {
   const ordMes = m => { const [n, y] = m.split(' '); return Number(y) * 100 + MESES.findIndex(x => x.toUpperCase() === n); };
   meses.sort((a, b) => ordMes(b) - ordMes(a));
   keep('h-mes', meses, v => v);
-  const sems = [...new Set(historial.map(p => String(p.semana)).filter(Boolean))].sort((a, b) => b - a);
+  const sems = [...new Set(historial.flatMap(semanasDe).filter(Boolean))].sort((a, b) => b - a);
   keep('h-sem', sems, v => 'Semana ' + v);
 }
 
@@ -1162,7 +1247,7 @@ function historialFiltrado() {
   const fac = document.getElementById('h-fact').value;
   return historial.filter(p => {
     if (mes !== 'TODAS' && p.mes !== mes) return false;
-    if (sem !== 'TODAS' && String(p.semana) !== sem) return false;
+    if (sem !== 'TODAS' && !semanasDe(p).includes(sem)) return false;
     if (fac === 'PEND' && !(!p.nFactura && exigeFactura(p))) return false;
     if (fac === 'SIN' && p.nFactura) return false;
     if (fac === 'CON' && !p.nFactura) return false;
@@ -1188,7 +1273,7 @@ function renderHistorial() {
       <div class="pfnum">${p.folio}<small>${esc(p.mes || '')}</small></div>
       <div class="pfinfo">
         <div class="pfprov">${esc(p.proveedor)} &nbsp;${badge}</div>
-        <div class="pfmeta">${esc(p.concepto || 'FLETE')} · Sem. ${p.semana}${p.semanaRango ? ' · ' + esc(p.semanaRango) : ''} · ${p.nGuias || 0} guía(s) · emitida ${esc(p.fecha || '')}</div>
+        <div class="pfmeta">${esc(p.concepto || 'FLETE')} · Sem. ${esc(semTxtCorto(p))}${p.semanas && p.semanas.length > 1 ? ' (mensual)' : ''}${p.semanaRango ? ' · ' + esc(p.semanaRango) : ''} · ${p.nGuias || 0} guía(s) · emitida ${esc(p.fecha || '')}</div>
       </div>
       <div class="pftot"><div class="tl">Total</div>$${fmtSD(p.total)}</div>
       <div class="acts">
@@ -1309,7 +1394,7 @@ function mostrarModalFacturas(lista, intro) {
     <tbody>${lista.map((p, i) => `<tr>
       <td><b>${p.folio}</b></td>
       <td>${esc(p.proveedor)}</td>
-      <td>${p.semana}${p.mes ? ' · ' + esc(p.mes) : ''}</td>
+      <td>${esc(semTxtCorto(p))}${p.mes ? ' · ' + esc(p.mes) : ''}</td>
       <td style="text-align:right">$${fmtMiles(p.total)}</td>
       <td><input type="text" id="fx-n-${i}" value="${esc(p.nFactura || '')}" placeholder="N°"/></td>
       <td><input type="date" id="fx-f-${i}" value="${esc(p.fechaFactura || '')}"/></td>
@@ -1357,7 +1442,7 @@ function resolverConf(v) {
 
 /* ═══════════════ RENDER DOCUMENTO PROFORMA ═══════════════ */
 function renderPF(pf) {
-  const semTxt = pf.semanaRango ? 'Semana ' + pf.semana + ' &nbsp;·&nbsp; ' + esc(pf.semanaRango) : 'Semana ' + pf.semana;
+  const semTxt = esc(semTxtLargo(pf)) + (pf.semanaRango ? ' &nbsp;·&nbsp; ' + esc(pf.semanaRango) : '');
   const esLineaCarguioFn = l => l.um === 'CARGUIO' || l.glosa === 'CARGUÍO' || l.glosa === 'CARGUIO';
   const lineas = pf.lineas || [];
 
@@ -1485,7 +1570,7 @@ ${contenido}
 }
 
 function nombreArchivoPDF(pf) {
-  return (pf.num + ' – ' + pf.proveedor + ' – Sem' + pf.semana).replace(/[/\\?%*:|"<>]/g, '-') + '.pdf';
+  return (pf.num + ' – ' + pf.proveedor + ' – Sem' + semTxtCorto(pf)).replace(/[/\\?%*:|"<>]/g, '-') + '.pdf';
 }
 
 // Genera el PDF de una proforma y devuelve el objeto jsPDF
@@ -1609,7 +1694,7 @@ function generarResumenPDF(lista) {
   const tN = lista.reduce((a, p) => a + p.neto, 0), tI = lista.reduce((a, p) => a + p.iva, 0), tT = lista.reduce((a, p) => a + p.total, 0);
   const meses = [...new Set(lista.map(p => p.mes).filter(Boolean))];
   const filas = lista.map((pf, i) => {
-    const semTxt = 'Sem. ' + pf.semana + (pf.semanaRango ? ' · ' + esc(pf.semanaRango) : '');
+    const semTxt = 'Sem. ' + esc(semTxtCorto(pf)) + (pf.semanaRango ? ' · ' + esc(pf.semanaRango) : '');
     return `<tr style="background:${i % 2 ? '#fafcfb' : '#fff'}">
       <td style="text-align:center;font-weight:700;color:#4a4a4a">${pf.num || pf.folio}</td>
       <td style="font-weight:700">${esc(pf.proveedor)}</td>
@@ -1705,9 +1790,9 @@ async function abrirGuiasHistorial(btn) {
     guiasRangos = {};
     guiasFilas = [];
     completas.forEach(pf => {
-      if (pf.semanaRango) guiasRangos[String(pf.semana)] = pf.semanaRango;
+      if (pf.semanaRango && semanasDe(pf).length === 1) guiasRangos[String(pf.semana)] = pf.semanaRango;
       (pf.guiasDetalle || []).forEach(g => guiasFilas.push({
-        prov: pf.proveedor, sem: String(pf.semana), um: g.um || '', flc: '',
+        prov: pf.proveedor, sem: String(g.semana || pf.semana), um: g.um || '', flc: '',
         patente: g.patente || '', numGD: g.numGD || '', fecha: g.fecha || '',
         gmm: g.gmm || '', eepp: g.eepp || '', destino: g.destino || '',
         rol: g.rol || '', cant: Number(g.cant) || 0, precio: Number(g.precioFlete) || 0, folio: pf.folio
