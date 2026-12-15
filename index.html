@@ -162,6 +162,44 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
   .tabs{margin-left:0;}
   header{padding:8px 14px;}
 }
+
+/* CONSOLIDADOR */
+.cx-sub{display:flex;gap:6px;align-items:center;margin-bottom:14px;flex-wrap:wrap;}
+.cx-stab{padding:7px 16px;border-radius:20px;border:1.5px solid var(--bo);background:var(--wh);font-family:inherit;font-size:.8rem;font-weight:700;color:var(--gm);cursor:pointer;}
+.cx-stab.on{background:var(--gm);border-color:var(--gm);color:#fff;}
+.cx-modo{margin-left:auto;font-size:.72rem;color:var(--mu);}
+.cx-modo.err{color:var(--red);font-weight:700;}
+.cx-box{margin-top:14px;background:var(--wh);border:1px solid var(--bo);border-radius:10px;padding:14px 16px;}
+.cx-box h4{font-family:'Barlow Condensed',sans-serif;font-size:1rem;text-transform:uppercase;color:var(--gd);margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.cx-box.rojo{border-left:5px solid var(--red);}
+.cx-box.rojo h4{color:var(--red);}
+.cx-box.ok{border-left:5px solid var(--ok);}
+.cx-box.amb{border-left:5px solid var(--ga);}
+.cx-files{width:100%;border-collapse:collapse;font-size:.76rem;margin-top:10px;}
+.cx-files td{padding:4px 6px;border-bottom:1px solid var(--bo);}
+.cx-pr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--bo);font-size:.8rem;}
+.cx-pr:last-child{border-bottom:none;}
+.cx-pr .cx-msg{flex:1 1 260px;min-width:220px;}
+.cx-pr .cx-msg small{display:block;color:var(--mu);font-size:.7rem;margin-top:2px;}
+.cx-pr input,.cx-pr select{padding:6px 8px;border:1.5px solid var(--bo);border-radius:5px;font-family:inherit;font-size:.8rem;min-width:220px;}
+.cx-pr input.cx-n{min-width:90px;width:90px;}
+.cx-chip{display:inline-block;padding:2px 8px;margin:2px 3px 0 0;border-radius:12px;background:var(--gp);color:var(--gl);font-size:.68rem;font-weight:700;cursor:pointer;border:none;font-family:inherit;}
+.cx-chip:hover{background:var(--ga);color:#fff;}
+.cx-scroll{overflow-x:auto;}
+.cx-t{font-size:.74rem;white-space:nowrap;}
+.cx-t td,.cx-t th{padding:4px 6px;}
+.cx-t tr.bloq td{background:var(--redbg);color:var(--red);}
+.cx-t tr.avi td{background:#fff8ec;}
+.cx-t tr.lc td{color:#888;}
+.cx-t tr.reg td{color:#888;text-decoration:line-through;}
+.cx-t td.num{text-align:right;}
+.cx-t input{min-width:80px;padding:4px 6px;font-size:.76rem;}
+.cx-t .cx-del{border:none;background:none;color:var(--red);cursor:pointer;font-size:.9rem;}
+.cx-filt{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
+.cx-filt button{padding:3px 10px;border-radius:12px;border:1.5px solid var(--bo);background:var(--wh);font-family:inherit;font-size:.72rem;font-weight:700;color:var(--mu);cursor:pointer;}
+.cx-filt button.on{border-color:var(--gl);color:var(--gl);background:var(--gp);}
+.cx-sum{font-size:.74rem;color:var(--mu);}
+#cx-cards.on{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));}
 </style>
 <style id="pdoc-css"></style>
 </head>
@@ -190,6 +228,7 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
   <div class="tabs">
     <button class="tab on" id="tab-gen" onclick="verTab('gen')">Generar</button>
     <button class="tab" id="tab-hist" onclick="verTab('hist')">Historial</button>
+    <button class="tab" id="tab-cons" onclick="verTab('cons')">Consolidador</button>
   </div>
   <div class="hright">
     <button class="hbadge zero" id="badge-fact" onclick="abrirFacturasPendientes()">Facturas pendientes: 0</button>
@@ -316,6 +355,60 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
       <button class="action-btn" onclick="generarResumenPDF(historialFiltrado())">▦ Resumen PDF filtrado</button>
     </div>
   </div>
+</section>
+<!-- ─── TAB CONSOLIDADOR ─── -->
+<section id="sec-cons" class="hidden">
+  <div class="cx-sub">
+    <button class="cx-stab on" id="cx-stab-sem" onclick="cxVer('sem')">Semana</button>
+    <button class="cx-stab" id="cx-stab-tab" onclick="cxVer('tab')">Tablas y nombres</button>
+    <span class="cx-modo" id="cx-modo"></span>
+  </div>
+
+  <div id="cx-sem">
+    <div class="drop" id="cx-dz">
+      <input type="file" id="cx-fi" accept=".xlsx,.xls" multiple/>
+      <div class="up-ico">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <h2>Cargar recepciones y planillas de supervisores</h2>
+      <p>Arrastra juntos los Excel de CMPC, Arauco, Foraction o JCE y los de los supervisores. La app reconoce cada uno. Si un predio llega dos veces, manda el último que cargues.</p>
+      <span class="lbl">Seleccionar archivos</span>
+    </div>
+    <div class="status" id="cx-st"></div>
+    <div id="cx-archivos"></div>
+
+    <div class="ctrl" id="cx-ctrl">
+      <div class="cg" style="flex:2;"><label>Semana a consolidar</label><select id="cx-semsel" onchange="cxConsolidar()"></select><div class="sem-hint" id="cx-semhint"></div></div>
+      <button class="tbtn tbtn-danger" onclick="cxLimpiar()">Quitar archivos</button>
+    </div>
+
+    <div class="cards" id="cx-cards"></div>
+    <div id="cx-aviso"></div>
+    <div id="cx-prob"></div>
+    <div id="cx-carg"></div>
+    <div id="cx-guias"></div>
+    <div id="cx-otras"></div>
+
+    <div class="action-row hidden" id="cx-acciones">
+      <button class="action-btn" onclick="cxExportar('xlsx')">⬇ Descargar Base (Excel)</button>
+      <button class="action-btn" onclick="cxExportarLC()">⬇ Lista Transportes La Cabaña</button>
+      <button class="action-btn save" onclick="cxExportar('gen')">Pasar al generador de proformas →</button>
+    </div>
+  </div>
+
+  <div id="cx-tab" class="hidden">
+    <div class="hfilters">
+      <div class="cg"><label>Tabla</label><select id="cx-tsel" onchange="cxTablaRender()"></select></div>
+      <div class="cg" style="flex:2;"><label>Buscar</label><input id="cx-tbus" placeholder="Filtrar filas…" oninput="cxTablaRender()"/></div>
+      <button class="tbtn" onclick="cxTablaAgregar()">+ Agregar fila</button>
+      <button class="btn-gen" onclick="cxGuardarParam(true)">Guardar cambios</button>
+    </div>
+    <div class="note" id="cx-tnota"></div>
+    <div class="cx-scroll" style="margin-top:10px;"><table class="ftab cx-t" id="cx-ttab"></table></div>
+  </div>
+  <datalist id="cx-dl-nombres"></datalist>
+  <datalist id="cx-dl-predios"></datalist>
+  <datalist id="cx-dl-destinos"></datalist>
 </section>
 </main>
 </div>
@@ -511,7 +604,10 @@ function verTab(t) {
   document.getElementById('sec-hist').classList.toggle('hidden', t !== 'hist');
   document.getElementById('tab-gen').classList.toggle('on', t === 'gen');
   document.getElementById('tab-hist').classList.toggle('on', t === 'hist');
+  document.getElementById('sec-cons').classList.toggle('hidden', t !== 'cons');
+  document.getElementById('tab-cons').classList.toggle('on', t === 'cons');
   if (t === 'hist') renderHistorial();
+  if (t === 'cons') consIniciar();
 }
 
 /* ═══════════════ CONFIG FOLIO ═══════════════ */
@@ -2032,6 +2128,1026 @@ function fmtD2(n) { if (n === undefined || n === null) return '—'; return Numb
 function fmtSD(n) { if (!n && n !== 0) return '—'; return Math.round(n).toLocaleString('es-CL'); }
 function fmtFecha(d) { return String(d.getDate()).padStart(2, '0') + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + d.getFullYear(); }
 function status(msg, tipo) { ['st', 'st-h'].forEach(id => { const el = document.getElementById(id); if (el) { el.className = 'status ' + tipo; el.textContent = msg; } }); }
+</script>
+<script>
+/* ═══════ CONSOLIDADOR: motor ═══════ */
+/* ═══════════════ CONSOLIDADOR: motor (funciones puras, sin Firebase ni DOM) ═══════════════ */
+const CONS = (() => {
+  const s = v => (v === null || v === undefined) ? '' : String(v);
+
+  // Texto normalizado para comparar: mayúsculas, sin tildes, Ñ conservada, sin dobles espacios.
+  function normTxt(v) {
+    let t = s(v);
+    t = t.replace(/Ã‘|\+æ|Ã±/g, 'Ñ').replace(/Ã“/g, 'Ó').replace(/Ã‰/g, 'É').replace(/Ã\u008d/g, 'Í');
+    t = t.toUpperCase().replace(/Ñ/g, '\u0001').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\u0001/g, 'Ñ');
+    return t.replace(/\s+/g, ' ').trim();
+  }
+  const normPat = v => s(v).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const normGuia = v => {
+    if (v === null || v === undefined || v === '') return '';
+    if (typeof v === 'number') return Number.isInteger(v) ? String(v) : String(Math.round(v));
+    const t = s(v).trim().replace(/\.0+$/, '');
+    return /^\d+$/.test(t) ? String(Number(t)) : '';
+  };
+  const num = v => {
+    if (typeof v === 'number') return v;
+    let t = s(v).trim().replace(/\$/g, '');
+    if (!t) return 0;
+    if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+    else t = t.replace(',', '.');
+    const n = Number(t);
+    return isNaN(n) ? 0 : n;
+  };
+  const r2 = n => Math.round(n * 100) / 100;
+  const r3 = n => Math.round(n * 1000) / 1000;
+
+  /* ── Fechas: devuelve {f:'AAAA-MM-DD', h:'HH:MM'} o null ── */
+  const pad = n => String(n).padStart(2, '0');
+  function fecha(v) {
+    if (v === null || v === undefined || v === '') return null;
+    if (v instanceof Date && !isNaN(v)) return { f: v.getFullYear() + '-' + pad(v.getMonth() + 1) + '-' + pad(v.getDate()), h: pad(v.getHours()) + ':' + pad(v.getMinutes()) };
+    if (typeof v === 'number') {
+      if (v < 20000 || v > 80000) return null;
+      const ms = Math.round((v - 25569) * 86400000);
+      const d = new Date(ms);
+      return { f: d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()), h: pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) };
+    }
+    const t = s(v).trim();
+    let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+    if (m) return { f: m[1] + '-' + pad(m[2]) + '-' + pad(m[3]), h: m[4] ? pad(m[4]) + ':' + m[5] : '' };
+    m = t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})(?:\s+(\d{1,2}):(\d{2}))?/);
+    if (m) {
+      let y = +m[3]; if (y < 100) y += 2000;
+      return { f: y + '-' + pad(m[2]) + '-' + pad(m[1]), h: m[4] ? pad(m[4]) + ':' + m[5] : '' };
+    }
+    return null;
+  }
+  const dateOf = f => { const [y, m, d] = f.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+  const fmtF = d => d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  // Semana ISO 8601 (lunes a domingo). Devuelve {anio, sem, lunes, domingo}
+  function semanaISO(f) {
+    const d = dateOf(f);
+    const dow = (d.getUTCDay() + 6) % 7; // 0 = lunes
+    const lunes = new Date(d); lunes.setUTCDate(d.getUTCDate() - dow);
+    const jue = new Date(lunes); jue.setUTCDate(lunes.getUTCDate() + 3);
+    const anio = jue.getUTCFullYear();
+    const ene4 = new Date(Date.UTC(anio, 0, 4));
+    const lunes1 = new Date(ene4); lunes1.setUTCDate(ene4.getUTCDate() - ((ene4.getUTCDay() + 6) % 7));
+    const sem = 1 + Math.round((lunes - lunes1) / (7 * 86400000));
+    const dom = new Date(lunes); dom.setUTCDate(lunes.getUTCDate() + 6);
+    return { anio, sem, lunes: fmtF(lunes), domingo: fmtF(dom), id: anio + '-' + pad(sem) };
+  }
+
+  /* ── Detección de hojas ── */
+  const H = v => normTxt(v).replace(/[º°]/g, '').replace(/\s+/g, ' ');
+  function buscarCol(hdr, pruebas) {
+    for (const p of pruebas) {
+      const i = hdr.findIndex(h => p(h));
+      if (i >= 0) return i;
+    }
+    return -1;
+  }
+  function detectarHoja(aoa, nombreHoja) {
+    if (/DATOS\s*TRANSP|BANCO|CUENTA/i.test(nombreHoja || '')) return { tipo: 'privada' };
+    const lim = Math.min(aoa.length, 25);
+    for (let i = 0; i < lim; i++) {
+      const hdr = (aoa[i] || []).map(H);
+      const tiene = re => hdr.some(h => re.test(h));
+      if (tiene(/^NUM_GUIA_SERIE_C$/) && tiene(/^VOL_RECEP$/)) {
+        const c = n => hdr.indexOf(n);
+        return { tipo: 'planta', fuente: 'ARAUCO', hdrIdx: i, cols: { guia: c('NUM_GUIA_SERIE_C'), gmm: c('NUM_GUIA'), fecha: c('FCH_RECEPCION'), patente: c('PATENTE_CAMION'), eepp: c('PRODUCTO_ESPECIE'), mr: c('VOL_RECEP'), comuna: c('NOMBRE_COMUNA'), destino: c('NOMBRE_DESTINO'), rol: c('ROL_PREDIO_SERIE_C'), predio: c('FUNDO_SERIE_C') } };
+      }
+      if (tiene(/^NUM_GUIA$/) && tiene(/^VOLUMEN_M3$/) && tiene(/^DESTINO_FINAL$/)) {
+        const c = n => hdr.indexOf(n);
+        const predio = hdr.findIndex(h => h === 'PREDIO/ORIGEN' || h === 'NOMBRE_PREDIO');
+        const eepp = hdr.findIndex(h => h === 'ESPECIE/PRODUCTO' || h === 'ESPECIE');
+        return { tipo: 'planta', fuente: 'FORACTION/JCE', hdrIdx: i, cols: { guia: c('NUM_GUIA'), gmm: c('NUM_RECEPCION'), fecha: c('FECHA_RECEPCION'), patente: c('CAMION'), eepp, mr: c('VOLUMEN_M3'), comuna: c('COMUNA'), destino: c('DESTINO_FINAL'), rol: c('ROL'), predio, estado: c('ESTADO_CONTROL') }, milesimas: true };
+      }
+      const gd = hdr.findIndex(h => h.replace(/[^A-Z]/g, '') === 'NGD');
+      const mrr = hdr.findIndex(h => /^MR RECEP/.test(h));
+      if (gd >= 0 && mrr >= 0) {
+        const c = re => hdr.findIndex(h => re.test(h));
+        return { tipo: 'planta', fuente: 'CMPC', hdrIdx: i, cols: { guia: gd, gmm: c(/^N ?GMM$/), fecha: c(/^FECHA ING/), hora: c(/^HORA ING/), patente: c(/^CAMION/), eepp: c(/^EE\/PP$/), mr: mrr, comuna: c(/^COMUNA CTTO/), destino: c(/^NOMBRE DESTINO/), rol: c(/^ROL PREDIO/), predio: c(/^DESCRIP\.? PREDIO/), transp: c(/^NOMBRE TRANSP/) } };
+      }
+      const guia = hdr.findIndex(h => /GUIA/.test(h) && !/ANEXA|SERIE/.test(h));
+      const flete = hdr.findIndex(h => /^FLETE/.test(h));
+      const carg = hdr.findIndex(h => /^CARG/.test(h));
+      if (guia >= 0 && (flete >= 0 || carg >= 0)) {
+        const c = re => hdr.findIndex(h => re.test(h));
+        return {
+          tipo: 'supervisor', hdrIdx: i,
+          cols: { guia, flete, carg, gmm: c(/^(N ?)?GMM$|^N\.? ?RECEP\.?$/), fecha: c(/^FECHA/), patente: c(/^PATENTE|^CAMION/), vol: c(/VOL.*RECEP/), destino: c(/^DESTINO/), origen: c(/^ORIGEN/), rol: c(/^ROL$/), producto: c(/^PRODUCTO/) },
+          encabezado: leerEncabezado(aoa, i)
+        };
+      }
+      if (guia >= 0 && tiene(/^(CAMION|PATENTE)/)) return { tipo: 'sin_carguio', hdrIdx: i };
+    }
+    return { tipo: 'desconocida' };
+  }
+  function leerEncabezado(aoa, hasta) {
+    const out = { predio: '', rol: '', comuna: '' };
+    for (let i = 0; i < hasta; i++) {
+      const fila = aoa[i] || [];
+      for (let j = 0; j < fila.length; j++) {
+        const h = H(fila[j]);
+        const sig = () => { for (let k = j + 1; k < fila.length; k++) if (s(fila[k]).trim()) return s(fila[k]).trim(); return ''; };
+        let m;
+        if (h === 'PREDIO' && !out.predio) out.predio = sig();
+        else if ((m = s(fila[j]).trim().match(/^predio\s+(.+)$/i)) && !out.predio) out.predio = m[1].trim();
+        else if (h === 'ROL' && !out.rol) out.rol = sig();
+        else if (h === 'COMUNA' && !out.comuna) out.comuna = sig();
+        else if ((m = s(fila[j]).trim().match(/^comuna\s+(.+)$/i)) && !out.comuna) out.comuna = m[1].trim();
+      }
+    }
+    return out;
+  }
+
+  /* ── Lectura de filas ── */
+  function leerPlanta(aoa, det, archivo) {
+    const c = det.cols, out = [];
+    const g = (row, k) => c[k] >= 0 && c[k] !== undefined ? row[c[k]] : '';
+    for (let i = det.hdrIdx + 1; i < aoa.length; i++) {
+      const row = aoa[i] || [];
+      const guia = normGuia(g(row, 'guia'));
+      if (!guia) continue;
+      if (c.estado >= 0 && /ANULAD/i.test(s(g(row, 'estado')))) continue;
+      let mr = num(g(row, 'mr'));
+      if (det.milesimas && Number.isInteger(mr) && mr > 300) mr = mr / 1000;
+      const fd = fecha(g(row, 'fecha'));
+      let hora = fd ? fd.h : '';
+      if (c.hora >= 0 && s(g(row, 'hora')).trim()) hora = s(g(row, 'hora')).trim().slice(0, 5);
+      out.push({
+        fuente: det.fuente, archivo, guia, gmm: normGuia(g(row, 'gmm')) || s(g(row, 'gmm')).trim(),
+        fecha: fd ? fd.f : '', hora,
+        patente: normPat(g(row, 'patente')), eepp: typeof g(row, 'eepp') === 'number' ? String(g(row, 'eepp')).padStart(4, '0') : s(g(row, 'eepp')).trim(), mr: r3(mr),
+        comuna: s(g(row, 'comuna')).trim(), destino: s(g(row, 'destino')).trim().replace(/\s+/g, ' '),
+        rol: s(g(row, 'rol')).trim(), predio: s(g(row, 'predio')).trim(), transpPlanta: s(g(row, 'transp')).trim()
+      });
+    }
+    return out;
+  }
+  function leerSupervisor(aoa, det, archivo) {
+    const c = det.cols, out = [];
+    const g = (row, k) => c[k] >= 0 ? row[c[k]] : '';
+    for (let i = det.hdrIdx + 1; i < aoa.length; i++) {
+      const row = aoa[i] || [];
+      const guia = normGuia(g(row, 'guia'));
+      if (!guia) continue;
+      const fd = fecha(g(row, 'fecha'));
+      const txt = k => { const v = g(row, k); return typeof v === 'number' ? String(v) : s(v).replace(/\s+/g, ' ').trim(); };
+      out.push({
+        archivo, guia, gmm: normGuia(g(row, 'gmm')), fecha: fd ? fd.f : '', patente: normPat(g(row, 'patente')),
+        vol: num(g(row, 'vol')), flete: txt('flete'), carg: txt('carg'),
+        predio: det.encabezado.predio || txt('origen'), rol: txt('rol') || det.encabezado.rol, destino: txt('destino')
+      });
+    }
+    return out;
+  }
+  // Une filas de supervisores por guía: lo más reciente (último archivo cargado) manda en los campos con dato.
+  function unirSupervisores(listas) {
+    const m = new Map();
+    listas.forEach(lst => lst.forEach(r => {
+      const prev = m.get(r.guia);
+      if (!prev) { m.set(r.guia, { ...r }); return; }
+      Object.keys(r).forEach(k => { if (r[k] !== '' && r[k] !== 0 && r[k] !== null) prev[k] = r[k]; });
+    }));
+    return m;
+  }
+
+  /* ── Parecido de nombres ── */
+  const STOP = new Set(['TRANSPORTES', 'TRANSPORTE', 'TRANSP', 'TRASNPORTE', 'TRANSPORTISTA', 'SOCIEDAD', 'SOC', 'SC', 'DE', 'DEL', 'Y', 'LA', 'EL', 'LOS', 'LAS', 'SPA', 'LTDA', 'LIMITADA', 'EIRL', 'E', 'I', 'R', 'L', 'T', 'S', 'A', 'CIA', 'EMPRESA', 'EMPRESAS', 'SERVICIOS', 'FORESTALES', 'FORESTAL', 'M']);
+  const tokens = v => normTxt(v).replace(/[^A-Z0-9Ñ ]/g, ' ').split(' ').filter(t => t && !STOP.has(t));
+  function lev1(a, b) {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0, j = 0, d = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++d > 1) return false;
+      if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return d + (a.length - i) + (b.length - j) <= 1;
+  }
+  function parecido(a, b) {
+    const ta = tokens(a), tb = tokens(b);
+    if (!ta.length || !tb.length) return 0;
+    let suma = 0; const usados = new Set();
+    ta.forEach(t => {
+      let best = 0, bi = -1;
+      tb.forEach((u, k) => {
+        let v = 0;
+        if (t === u) v = 1;
+        else if (t.length >= 3 && u.length >= 3 && (u.startsWith(t) || t.startsWith(u))) v = 0.85;
+        else if (t.length >= 4 && lev1(t, u)) v = 0.8;
+        if (v > best) { best = v; bi = k; }
+      });
+      if (bi >= 0) usados.add(bi);
+      suma += best;
+    });
+    return (suma / ta.length) * (0.8 + 0.2 * usados.size / tb.length);
+  }
+  function proponer(raw, candidatos, n) {
+    return candidatos.map(c => ({ nombre: c, score: parecido(raw, c) })).filter(x => x.score > 0.3).sort((a, b) => b.score - a.score).slice(0, n || 5);
+  }
+
+  // Nombre que se propone por defecto para un problema de tipo nombre / sin_carguio / patente_nueva.
+  function sugerencia(p, ix) {
+    const top = p.raw ? proponer(p.raw, ix.nombres, 1)[0] : null;
+    if (p.sugerida && p.raw && parecido(p.raw, p.sugerida) >= 0.5) return p.sugerida;
+    if (top && top.score >= 0.6) return top.nombre;
+    return p.sugerida || (top ? top.nombre : '');
+  }
+
+  const RE_LC = /^(T\.? ?L\.? ?C\.?|TLA|F\.? ?L\.? ?C\.?|TLC|FLC)$|LA CABA(N|Ñ)A/;
+  const esLC = v => RE_LC.test(normTxt(v));
+
+  /* ── Tablas (Param) ── */
+  function indexar(param) {
+    const ix = { patente: new Map(), predio: new Map(), destino: new Map(), tarifa: new Map(), um: new Map(), codLaudus: new Map(), cc: new Map(), alias: new Map(), ultimoCarg: new Map() };
+    (param.patentes || []).forEach(r => { const k = normPat(r.p); if (k && !ix.patente.has(k)) ix.patente.set(k, r.n); });
+    (param.predios || []).forEach(r => { const k = normTxt(r.a); if (k && !ix.predio.has(k)) ix.predio.set(k, r.n); });
+    (param.predios || []).forEach(r => { const k = normTxt(r.n); if (k && !ix.predio.has(k)) ix.predio.set(k, r.n); });
+    (param.destinos || []).forEach(r => { const k = normTxt(r.a); if (k && !ix.destino.has(k)) ix.destino.set(k, r.n); });
+    (param.destinos || []).forEach(r => { const k = normTxt(r.n); if (k && !ix.destino.has(k)) ix.destino.set(k, r.n); });
+    (param.tarifas || []).forEach(r => {
+      const k = normTxt(r.o) + '|' + normTxt(r.d);
+      const ku = k + '|' + normTxt(r.m);
+      if (!ix.tarifa.has(ku)) ix.tarifa.set(ku, r);
+      if (!ix.tarifa.has(k)) ix.tarifa.set(k, r);
+    });
+    (param.codigos || []).forEach(r => { const k = normTxt(r.c); if (k && !ix.um.has(k)) ix.um.set(k, normTxt(r.um) || 'MR'); });
+    (param.codLaudus || []).forEach(r => { const k = normTxt(r.c); if (k && !ix.codLaudus.has(k)) ix.codLaudus.set(k, r.l); });
+    (param.cc || []).forEach(r => { const k = normTxt(r.rol); if (k && !ix.cc.has(k)) ix.cc.set(k, r.cc); });
+    const pares = x => Array.isArray(x) ? x.map(r => [r.a, r.n]) : Object.entries(x || {});
+    pares(param.alias).forEach(([k, v]) => { if (s(k).trim() && s(v).trim()) ix.alias.set(normTxt(k), v); });
+    pares(param.ultimoCarguio).forEach(([k, v]) => { if (s(k).trim() && s(v).trim()) ix.ultimoCarg.set(normTxt(k), v); });
+    const nombres = new Set();
+    (param.patentes || []).forEach(r => r.n && nombres.add(r.n));
+    pares(param.alias).forEach(([, v]) => v && nombres.add(v));
+    pares(param.ultimoCarguio).forEach(([, v]) => v && nombres.add(v));
+    (param.proveedores || []).forEach(v => v && nombres.add(v));
+    ix.nombres = [...nombres].sort((a, b) => a.localeCompare(b, 'es'));
+    return ix;
+  }
+  const NOMBRE_LC = 'TRANSPORTES LA CABAÑA';
+
+  // Nombre oficial de un nombre escrito por el supervisor. Solo se acepta sin preguntar si está en el
+  // diccionario, si es de La Cabaña o si es idéntico al transportista registrado para la patente.
+  function oficial(ix, raw, nombrePatente) {
+    if (!s(raw).trim()) return null;
+    const k = normTxt(raw);
+    if (ix.alias.has(k)) return ix.alias.get(k);
+    if (esLC(raw)) return NOMBRE_LC;
+    if (nombrePatente && normTxt(nombrePatente) === k) return nombrePatente;
+    return null;
+  }
+  function tarifa(ix, p2, d2, um) {
+    const k = normTxt(p2) + '|' + normTxt(d2);
+    return ix.tarifa.get(k + '|' + normTxt(um)) || ix.tarifa.get(k) || null;
+  }
+
+  /* ── Consolidar ──
+     entrada: { plantas:[filas], sup: Map, param, ix, semanaId, decisiones:{}, excluirCarguio:Set(guías ya pagadas en carguío otra semana), empresa:{} }
+     salida: { filas:[...], problemas:Map(clave→{...}), lineasCarguio, lc:[...], otras:{...} } */
+  function consolidar(ent) {
+    const { ix, decisiones = {}, empresa = {} } = ent;
+    const problemas = new Map();
+    const addProb = (clave, p, guia) => {
+      if (!problemas.has(clave)) problemas.set(clave, { ...p, clave, guias: [] });
+      if (guia) problemas.get(clave).guias.push(guia);
+    };
+    // Plantas: una fila por guía (si la misma guía viene en dos plantas, se avisa)
+    const porGuia = new Map(), dobles = [];
+    ent.plantas.forEach(r => {
+      const p = porGuia.get(r.guia);
+      if (!p) porGuia.set(r.guia, r);
+      else if (p.fuente !== r.fuente || p.patente !== r.patente) dobles.push(r.guia);
+    });
+    const filasSem = [], otrasSemanas = {};
+    porGuia.forEach(r => {
+      if (!r.fecha) { otrasSemanas['sin fecha'] = (otrasSemanas['sin fecha'] || 0) + 1; return; }
+      const w = semanaISO(r.fecha);
+      if (ent.semanaId && w.id !== ent.semanaId) { otrasSemanas[w.id] = (otrasSemanas[w.id] || 0) + 1; return; }
+      filasSem.push({ ...r, sem: w });
+    });
+
+    // Una guía entra si el supervisor la informa, o si su predio y tramo ya están en las tablas con tarifa.
+    // El resto (compras, predios de terceros) queda aparte como "no considerada", sin bloquear.
+    const noConsideradas = [];
+    const filasIn = filasSem.filter(r => {
+      if (ent.sup.get(r.guia)) return true;
+      if (ent.incluir && ent.incluir.has(r.guia)) return true;
+      const p2 = ix.predio.get(normTxt(r.predio)) || decisiones['pre|' + normTxt(r.predio)];
+      const d2 = ix.destino.get(normTxt(r.destino)) || decisiones['des|' + normTxt(r.destino)];
+      const um = ix.um.get(normTxt(r.eepp)) || 'MR';
+      let motivo = '';
+      if (!p2) motivo = 'predio sin equivalencia';
+      else if (!d2) motivo = 'destino sin equivalencia';
+      else if (!tarifa(ix, p2, d2, um)) motivo = 'sin tarifa ' + p2.trim() + ' → ' + d2;
+      if (motivo) { noConsideradas.push({ ...r, motivo }); return false; }
+      return true;
+    });
+
+    const filas = filasIn.map(r => {
+      const f = { ...r, avisos: [], bloqueos: [] };
+      const sp = ent.sup.get(r.guia) || null;
+      f.supArchivo = sp ? sp.archivo : '';
+      // Patente
+      if (sp && sp.patente && r.patente && sp.patente !== r.patente) {
+        const cl = 'pat|' + r.guia;
+        if (decisiones[cl] !== 'ok') { addProb(cl, { tipo: 'patente', msg: 'Guía ' + r.guia + ': la planta dice ' + r.patente + ' y el supervisor ' + sp.patente }, r.guia); f.bloqueos.push(cl); }
+      }
+      // Predio y destino
+      f.predio2 = ix.predio.get(normTxt(r.predio)) || '';
+      if (!f.predio2) {
+        const cl = 'pre|' + normTxt(r.predio);
+        if (decisiones[cl]) f.predio2 = decisiones[cl];
+        else { addProb(cl, { tipo: 'predio', raw: r.predio, msg: 'Predio "' + r.predio + '" (rol ' + r.rol + ') sin equivalencia' }, r.guia); f.bloqueos.push(cl); }
+      }
+      f.destino2 = ix.destino.get(normTxt(r.destino)) || '';
+      if (!f.destino2) {
+        const cl = 'des|' + normTxt(r.destino);
+        if (decisiones[cl]) f.destino2 = decisiones[cl];
+        else { addProb(cl, { tipo: 'destino', raw: r.destino, msg: 'Destino "' + r.destino + '" sin equivalencia' }, r.guia); f.bloqueos.push(cl); }
+      }
+      f.um = ix.um.get(normTxt(r.eepp)) || 'MR';
+      if (f.predio2 && f.destino2) {
+        const t = tarifa(ix, f.predio2, f.destino2, f.um);
+        if (!t) { const cl = 'tar|' + normTxt(f.predio2) + '|' + normTxt(f.destino2); addProb(cl, { tipo: 'tarifa', predio2: f.predio2, destino2: f.destino2, um: f.um, msg: 'Sin tarifa para ' + f.predio2.trim() + ' → ' + f.destino2 }, r.guia); f.bloqueos.push(cl); }
+        else { f.vFlete = num(t.v); f.vCarg = num(t.c); }
+      }
+      f.codLaudus = ix.codLaudus.get(normTxt(r.eepp)) || '';
+      if (!f.codLaudus) f.avisos.push('sin COD LAUDUS para ' + r.eepp);
+      f.ccLaudus = ix.cc.get(normTxt(r.rol)) || '';
+      if (!f.ccLaudus) f.avisos.push('sin CC LAUDUS para rol ' + r.rol);
+
+      // Transportista de flete
+      const pat = ix.patente.get(r.patente) || '';
+      f.rawFlete = sp ? sp.flete : '';
+      f.rawCarg = sp ? sp.carg : '';
+      if (f.rawFlete) {
+        const of = oficial(ix, f.rawFlete, pat);
+        if (of) {
+          f.flete = of;
+          if (pat && normTxt(pat) !== normTxt(of)) f.avisos.push('la patente ' + r.patente + ' figura de ' + pat);
+        } else {
+          const cl = 'ali|' + normTxt(f.rawFlete);
+          if (decisiones[cl]) f.flete = decisiones[cl];
+          else { addProb(cl, { tipo: 'nombre', raw: f.rawFlete, sugerida: pat, msg: 'Nombre nuevo "' + f.rawFlete + '"' }, r.guia); f.bloqueos.push(cl); }
+        }
+      } else if (pat) { f.flete = pat; f.avisos.push('flete tomado de la patente (sin dato del supervisor)'); }
+      else {
+        const cl = 'pnt|' + r.patente;
+        if (decisiones[cl]) f.flete = decisiones[cl];
+        else { addProb(cl, { tipo: 'patente_nueva', raw: r.patente, msg: 'Patente ' + r.patente + ' sin transportista y sin dato del supervisor' }, r.guia); f.bloqueos.push(cl); }
+      }
+
+      // Carguío
+      if (f.rawCarg) {
+        const oc = oficial(ix, f.rawCarg, f.flete && normTxt(f.rawCarg) === normTxt(f.rawFlete) ? f.flete : '');
+        if (oc) f.carg = oc;
+        else {
+          const cl = 'ali|' + normTxt(f.rawCarg);
+          if (decisiones[cl]) f.carg = decisiones[cl];
+          else { addProb(cl, { tipo: 'nombre', raw: f.rawCarg, sugerida: f.predio2 ? (ix.ultimoCarg.get(normTxt(f.predio2)) || '') : '', msg: 'Nombre nuevo "' + f.rawCarg + '"' }, r.guia); f.bloqueos.push(cl); }
+        }
+      } else if (f.flete && esLC(f.flete)) {
+        f.carg = ''; f.sinCarguio = true; f.avisos.push('flete de La Cabaña sin carguío informado');
+      } else {
+        const cl = 'sca|' + normTxt(f.predio2 || r.predio);
+        const d = decisiones[cl];
+        if (d) { f.carg = d === '#MISMO' ? (f.flete || null) : d; f.cargSupuesto = true; }
+        else { addProb(cl, { tipo: 'sin_carguio', predio2: f.predio2 || r.predio, sugerida: ix.ultimoCarg.get(normTxt(f.predio2)) || '', msg: 'Sin carguío informado en ' + (f.predio2 || r.predio).trim() }, r.guia); f.bloqueos.push(cl); }
+      }
+      if (f.carg === '#NINGUNO') { f.carg = ''; f.sinCarguio = true; }
+      f.fleteLC = !!f.flete && esLC(f.flete);
+      f.cargLC = !!f.carg && esLC(f.carg);
+      f.si = !!f.flete && !!f.carg && normTxt(f.flete) === normTxt(f.carg);
+      if (ent.excluirCarguio && ent.excluirCarguio.has(r.guia) && !f.si) f.cargYaPagado = ent.excluirCarguio.get(r.guia);
+      f.ok = f.bloqueos.length === 0;
+      return f;
+    });
+
+    // Filas Base (flete), lista La Cabaña y líneas de carguío
+    const base = [], lc = [], grupos = new Map();
+    filas.forEach(f => {
+      if (!f.ok) return;
+      if (ent.registradas && ent.registradas.has(f.guia)) { f.registrada = ent.registradas.get(f.guia); return; }
+      if (f.fleteLC) lc.push({ concepto: 'FLETE', f, transportista: f.flete, valor: f.si ? f.vFlete + f.vCarg : f.vFlete });
+      else base.push(filaBase(f, empresa));
+      if (f.si || f.sinCarguio || !f.carg) return;
+      if (f.cargLC) { lc.push({ concepto: 'CARGUIO', f, transportista: f.carg, valor: f.vCarg }); return; }
+      if (f.cargYaPagado) return;
+      const k = normTxt(f.predio2) + '|' + normTxt(f.destino2) + '|' + normTxt(f.carg);
+      if (!grupos.has(k)) grupos.set(k, { clave: k, contratista: f.carg, filas: [] });
+      grupos.get(k).filas.push(f);
+    });
+    const lineasCarguio = [...grupos.values()].sort((a, b) => a.clave.localeCompare(b.clave));
+    return { filas, base, lc, lineasCarguio, problemas, otrasSemanas, dobles, noConsideradas };
+  }
+
+  const glosaFlete = (f) => f.um + ' TRANSPORTADOS DESDE PREDIO ' + f.predio2 + ', ROL ' + f.rol + ',  COMUNA DE ' + f.comuna + ', HASTA ' + f.destino2;
+  function filaEmpresa(e) {
+    return { 'RAZON SOCIAL': e.razon || '', 'RUT': e.rut || '', 'DIRECCION': e.dir || '', 'COMUNA': e.comuna || '', 'TELEFONO': e.tel || '', 'GIRO': e.giro || '', 'E-MAIL': e.email || '' };
+  }
+  function filaBase(f, empresa) {
+    const precio = f.si ? f.vFlete + f.vCarg : f.vFlete;
+    const neto = r2(precio * f.mr), iva = r2(neto * 0.19);
+    return Object.assign({
+      'NºGMM': f.gmm, 'Fecha Ing': f.fecha, 'NºG/D': f.guia, 'Camión/ Carro': f.patente, 'EE/PP': f.eepp, 'MR Recep.': f.mr,
+      'Comuna Ctto.': f.comuna, 'Nombre Destino': f.destino, 'Rol Predio': f.rol, 'Descrip. Predio': f.predio, 'Tipo': '',
+      'PATENTE': f.flete, 'FACTURA': '', 'FLC': '', 'PREDIO 2': f.predio2, 'DESTINO2': f.destino2, 'DESDE-HASTA': f.predio2 + f.destino2,
+      'VALOR FLETE': f.vFlete, 'VALOR CARGUI': f.vCarg, 'PRECIO FLETE': precio, 'NETO': neto, 'IVA': iva, 'TOTAL': r2(neto + iva),
+      'CARGUIO': f.si ? 'Si' : 'No', 'CONCEPTO': 'FLETE', 'UM': f.um, 'GLOSA': glosaFlete(f), 'PROVEEDOR': f.flete
+    }, filaEmpresa(empresa), {
+      'SEMANA': f.sem.sem, 'CONCEPTO2': '', 'PROFORMA': 'SI', 'N° PROF': '', 'N°FACTURA': '',
+      'Validar duplicados': f.guia + 'FLETE', 'COD LAUDUS': f.codLaudus, 'CC LAUDUS': f.ccLaudus
+    });
+  }
+  // Línea de carguío de tercero (una por predio, destino y contratista). n = correlativo ficticio.
+  function filaCarguio(g, n, empresa) {
+    const f0 = g.filas[0];
+    const mr = r3(g.filas.reduce((a, f) => a + f.mr, 0));
+    const cuenta = {}; g.filas.forEach(f => cuenta[f.eepp] = (cuenta[f.eepp] || 0) + 1);
+    const eepp = Object.entries(cuenta).sort((a, b) => b[1] - a[1])[0][0];
+    const v = f0.vCarg, neto = r2(v * mr), iva = r2(neto * 0.19);
+    return Object.assign({
+      'NºGMM': n, 'Fecha Ing': f0.sem.domingo, 'NºG/D': n, 'Camión/ Carro': 'CRGI00', 'EE/PP': eepp, 'MR Recep.': mr,
+      'Comuna Ctto.': f0.comuna, 'Nombre Destino': f0.destino, 'Rol Predio': f0.rol, 'Descrip. Predio': f0.predio, 'Tipo': '',
+      'PATENTE': '', 'FACTURA': '', 'FLC': '', 'PREDIO 2': f0.predio2, 'DESTINO2': f0.destino2, 'DESDE-HASTA': f0.predio2 + f0.destino2,
+      'VALOR FLETE': v, 'VALOR CARGUI': v, 'PRECIO FLETE': v, 'NETO': neto, 'IVA': iva, 'TOTAL': r2(neto + iva),
+      'CARGUIO': 'No', 'CONCEPTO': 'CARGUIO', 'UM': 'CARGUIO', 'GLOSA': 'CARGUIO PREDIO ' + f0.predio2.trim(), 'PROVEEDOR': g.contratista
+    }, filaEmpresa(empresa), {
+      'SEMANA': f0.sem.sem, 'CONCEPTO2': '', 'PROFORMA': 'SI', 'N° PROF': '', 'N°FACTURA': '',
+      'Validar duplicados': n + 'CARGUIO', 'COD LAUDUS': 'CARG.', 'CC LAUDUS': f0.ccLaudus
+    });
+  }
+  const COLS = ['NºGMM', 'Fecha Ing', 'NºG/D', 'Camión/ Carro', 'EE/PP', 'MR Recep.', 'Comuna Ctto.', 'Nombre Destino', 'Rol Predio', 'Descrip. Predio', 'Tipo', 'PATENTE', 'FACTURA', 'FLC', 'PREDIO 2', 'DESTINO2', 'DESDE-HASTA', 'VALOR FLETE', 'VALOR CARGUI', 'PRECIO FLETE', 'NETO', 'IVA', 'TOTAL', 'CARGUIO', 'CONCEPTO', 'UM', 'GLOSA', 'PROVEEDOR', 'RAZON SOCIAL', 'RUT', 'DIRECCION', 'COMUNA', 'TELEFONO', 'GIRO', 'E-MAIL', 'SEMANA', 'CONCEPTO2', 'PROFORMA', 'N° PROF', 'N°FACTURA', 'Validar duplicados', 'COD LAUDUS', 'CC LAUDUS'];
+
+  return { normTxt, normPat, normGuia, num, r2, fecha, semanaISO, detectarHoja, leerPlanta, leerSupervisor, unirSupervisores, parecido, proponer, sugerencia, esLC, indexar, oficial, tarifa, consolidar, filaBase, filaCarguio, COLS, NOMBRE_LC };
+})();
+
+
+/* Tablas iniciales (tomadas del informe de fletes sem 49 y su hoja Param) */
+const CX_SEED = {"patentes": [{"p": "CFSY27", "n": "TRANSPORTES VICTOR MATEO HIGUERAS MEZA E"}, {"p": "KZPH75", "n": "TRANSVER SPA"}, {"p": "PSJK55", "n": "TRANSVER SPA"}, {"p": "PSJK56", "n": "TRANSVER SPA"}, {"p": "CDSP70", "n": "TRANSPORTES TRANSFOAR LTDA"}, {"p": "DRLF40", "n": "TRANSP. ERNESTO MAURICIO GONZALEZ CAMPOS EIRL"}, {"p": "HVZR73", "n": "TRANSPORTES TRANSFOAR LTDA"}, {"p": "JGZB65", "n": "TRANSPORTES TRANSFOAR LTDA"}, {"p": "CVGH73", "n": "TRANSPORTES SAUCES SPA"}, {"p": "DSBB36", "n": "TRANSPORTES SAUCES SPA"}, {"p": "DSBB37", "n": "TRANSPORTES SAUCES SPA"}, {"p": "FYVK38", "n": "TRANSPORTES SAUCES SPA"}, {"p": "DPWL63", "n": "TRANSPORTES SARA MARIBEL MONSALVE MUÑOZ EIRL"}, {"p": "DVTF87", "n": "TRANSPORTES RONAL FLORES EIRL"}, {"p": "HHVX10", "n": "TRANSPORTES RONAL FLORES EIRL"}, {"p": "JJWD60", "n": "TRANSPORTES RONAL FLORES EIRL"}, {"p": "KGXG89", "n": "TRANSPORTES RONAL FLORES EIRL"}, {"p": "KRPF66", "n": "TRANSPORTES RONAL FLORES EIRL"}, {"p": "CHDJ55", "n": "TRANSPORTES ROLANDO AREVALO  MORA EIRL"}, {"p": "CVFY76", "n": "TRANSPORTES ROLANDO AREVALO  MORA EIRL"}, {"p": "DLZP49", "n": "TRANSPORTES ROLANDO AREVALO  MORA EIRL"}, {"p": "DRXL70", "n": "TRANSPORTES ROLANDO AREVALO  MORA EIRL"}, {"p": "FFJH33", "n": "TRANSPORTES ROLANDO AREVALO  MORA EIRL"}, {"p": "FFJH41", "n": "TRANSPORTES ROLANDO AREVALO  MORA EIRL"}, {"p": "FFXD29", "n": "TRANSPORTES ROLANDO AREVALO  MORA EIRL"}, {"p": "GGDF77", "n": "TRANSPORTES ROLANDO AREVALO  MORA EIRL"}, {"p": "GZXJ55", "n": "TRANSPORTES ROLANDO AREVALO  MORA EIRL"}, {"p": "RRVD59", "n": "TRANSPORTES ROLANDO AREVALO  MORA EIRL"}, {"p": "SCCC66", "n": "TRANSPORTES ROLANDO AREVALO  MORA EIRL"}, {"p": "SCCC67", "n": "TRANSPORTES ROLANDO AREVALO  MORA EIRL"}, {"p": "DPWL61", "n": "TRANSPORTES GABRIEL RAUL ROMERO BELTRAN EIRL"}, {"p": "BDGX59", "n": "TRANSPORTES MARBEN SPA"}, {"p": "JDVX41", "n": "TRANSPORTES LA CABAÑA"}, {"p": "KWLB70", "n": "TRANSPORTES LA CABAÑA"}, {"p": "KWLB71", "n": "TRANSPORTES LA CABAÑA"}, {"p": "SKPP66", "n": "TRANSPORTES LA CABAÑA"}, {"p": "VJ1686", "n": "TRANSPORTES JUAN PABLO ALBORNOZ"}, {"p": "DPWP78", "n": "TRANSPORTES JUAN CARLOS VALDEBETINO E.I.R.L"}, {"p": "JJVH52", "n": "TRANSPORTES JUAN CARLOS VALDEBETINO E.I.R.L"}, {"p": "BDHL12", "n": "TRANSPORTES JORGE RAMIREZ CAMPOS E.I.R.L"}, {"p": "CJYV51", "n": "TRANSPORTES JORGE RAMIREZ CAMPOS E.I.R.L"}, {"p": "DRCX64", "n": "TRANSPORTES JORGE RAMIREZ CAMPOS E.I.R.L"}, {"p": "CPBF55", "n": "TRANSPORTES JONATHAN EDUARDO BURGOS REYES E.I.R.L."}, {"p": "DRZS45", "n": "TRANSPORTES JONATHAN EDUARDO BURGOS REYES E.I.R.L."}, {"p": "CLBG96", "n": "TRANSPORTES JBENNY SPA"}, {"p": "XA4719", "n": "TRANSPORTES JBENNY SPA"}, {"p": "WG7935", "n": "TRANSPORTES JAIME MEDINA EIRL"}, {"p": "BHXD64", "n": "TRANSPORTES FRANCISCO CEA SPA"}, {"p": "CFSY24", "n": "TRANSPORTES ERWIN MIGUEL BECERRA JARA EIRL"}, {"p": "BDGX58", "n": "TRANSPORTES EL RONCO SPA"}, {"p": "JBDW18", "n": "TRANSPORTES CRISTINA ESCALONA SAGREDO E.I.R.L"}, {"p": "JFPV76", "n": "TRANSPORTES CRISTINA ESCALONA SAGREDO E.I.R.L"}, {"p": "JTPS76", "n": "TRANSPORTES CRISTINA ESCALONA SAGREDO E.I.R.L"}, {"p": "KJHT59", "n": "TRANSPORTES CRISTINA ESCALONA SAGREDO E.I.R.L"}, {"p": "LBCV58", "n": "TRANSPORTES CRISTINA ESCALONA SAGREDO E.I.R.L"}, {"p": "ZR8207", "n": "TRANSPORTES CASTILLO LTDA"}, {"p": "BPKB62", "n": "TRANSPORTES BELARMINO SEGUNDO MUÑOZ AGUILERA EIRL"}, {"p": "DFXZ17", "n": "TRANSPORTES BELARMINO SEGUNDO MUÑOZ AGUILERA EIRL"}, {"p": "DLZJ31", "n": "TRANSPORTES BELARMINO SEGUNDO MUÑOZ AGUILERA EIRL"}, {"p": "DPWL72", "n": "TRANSPORTES HERNAN LIMITADA"}, {"p": "JFVV72", "n": "TRANSPORTES BELARMINO SEGUNDO MUÑOZ AGUILERA EIRL"}, {"p": "JPBY50", "n": "TRANSPORTES BELARMINO SEGUNDO MUÑOZ AGUILERA EIRL"}, {"p": "JPBY56", "n": "TRANSPORTES BELARMINO SEGUNDO MUÑOZ AGUILERA EIRL"}, {"p": "JPCB68", "n": "TRANSPORTES BELARMINO SEGUNDO MUÑOZ AGUILERA EIRL"}, {"p": "JTPT36", "n": "TRANSPORTES BELARMINO SEGUNDO MUÑOZ AGUILERA EIRL"}, {"p": "CWHF80", "n": "TRANSPORTES ALVEAL SPA"}, {"p": "GDZP34", "n": "TRANSPORTES ALEJANDRO ABEL BECERRA JARA EIRL"}, {"p": "BDJL87", "n": "TRANSPORTE MARTINES SPA"}, {"p": "BFWV98", "n": "TRANSPORTE JJV SPA"}, {"p": "CCRP63", "n": "TRANSDUMO SUR SPA"}, {"p": "DBKH38", "n": "SOCIEDAD DE TRANSPORTES SAN IGNACIO LTDA"}, {"p": "DRPV89", "n": "SOCIEDAD DE TRANSPORTES SAN IGNACIO LTDA"}, {"p": "HXTW56", "n": "TRANSPORTES JOSE ELIAS  REYES CARRASCO EIRL"}, {"p": "HZLR71", "n": "SOCIEDAD DE TRANSPORTES SAN IGNACIO LTDA"}, {"p": "KLWB44", "n": "SOCIEDAD DE TRANSPORTES SAN IGNACIO LTDA"}, {"p": "US3887", "n": "SOCIEDAD DE TRANSPORTES SAN IGNACIO LTDA"}, {"p": "DLZP45", "n": "SOCIEDAD DE TRANSPORTES MARGARETTH"}, {"p": "LJTK99", "n": "SOCIEDAD DE TRANSPORTES MARGARETTH"}, {"p": "JLJB27", "n": "SOC. TRANSPORTES FORESTA SPA"}, {"p": "DKRP95", "n": "RODRIGO CID BELMAR"}, {"p": "HGCD11", "n": "RODRIGO CID BELMAR"}, {"p": "DCTT41", "n": "PASCUAL ANDRES CARRASCO FUENTEALBA"}, {"p": "DPPP78", "n": "OSCAR ALBERTO ROCHA ESCOBAR"}, {"p": "RDCP78", "n": "NELSON GUTIERREZ"}, {"p": "WR7360", "n": "MARCO AURELIO ROA MUÑOZ"}, {"p": "CYXD75", "n": "MADERAS Y TRANSPORTES ALPHA SPA"}, {"p": "DRDX11", "n": "MADERAS Y TRANSPORTES ALPHA SPA"}, {"p": "DRDZ13", "n": "MADERAS Y TRANSPORTES ALPHA SPA"}, {"p": "GWWX24", "n": "LUIS RIOS JARA"}, {"p": "CGZG45", "n": "JUAN EDUARDO TOLEDO QUEZADA"}, {"p": "HFVG14", "n": "TRANSPORTES  JOSE RENE ZAPATA MORA EIRL"}, {"p": "HWVT15", "n": "TRANSPORTES  JOSE RENE ZAPATA MORA EIRL"}, {"p": "DLHW97", "n": "JOSE RAUL GONZALEZ BAHAMONDES"}, {"p": "CJPH53", "n": "JOSE PEREDA JARA"}, {"p": "HYLD54", "n": "JOSE FLORES LEITON"}, {"p": "JTBK73", "n": "JOSE FLORES LEITON"}, {"p": "KGXG95", "n": "JOSE FLORES LEITON"}, {"p": "JLLG27", "n": "JOSE ESCALONA"}, {"p": "XV2257", "n": "JOSE CASTILLO"}, {"p": "XR7329", "n": "JOEL BECERRA"}, {"p": "ZT3376", "n": "JOEL BECERRA"}, {"p": "VD9170", "n": "JESSICA ROJAS"}, {"p": "CTYK54", "n": "IVAN DE LA CRUZ ARANEDA MUNOZ"}, {"p": "JRHY16", "n": "HENRY SERGIO AMAZA CONTRERAS"}, {"p": "CPWJ11", "n": "GLADYS DEL CARMEN CABEZA SANDOVAL"}, {"p": "FKHZ39", "n": "GLADYS DEL CARMEN CABEZA SANDOVAL"}, {"p": "CWSS67", "n": "GERMAN EZEQUEL OPAZO ARCE"}, {"p": "CWSS96", "n": "GERMAN EZEQUEL OPAZO ARCE"}, {"p": "FLPY16", "n": "GERMAN EZEQUEL OPAZO ARCE"}, {"p": "DLZP38", "n": "FRESIA MIRIAM FERREIRA FUENTES"}, {"p": "YR4309", "n": "FRESIA MIRIAM FERREIRA FUENTES"}, {"p": "HYRP88", "n": "FORESTAL Y TRANSPORTE L&C SPA"}, {"p": "FJSW27", "n": "FORESTAL SAN JOSÉ, JOSE JOVINO CEA VELOZO EIRL"}, {"p": "KVGY83", "n": "FORESTAL SAN JOSÉ, JOSE JOVINO CEA VELOZO EIRL"}, {"p": "LPKP14", "n": "FORESTAL RIO HUEQUEN SPA"}, {"p": "CWVH90", "n": "FORESTAL JOHN ALEXIS NOVOA HERRERA EIRL"}, {"p": "DRCW96", "n": "FORESTAL AURORA SPA"}, {"p": "FLCH92", "n": "FORESTAL AURORA SPA"}, {"p": "HWVW68", "n": "ESFORT SAN MARCO SPA"}, {"p": "JFBY45", "n": "ESFORT SAN MARCO SPA"}, {"p": "BDHL12", "n": "ELISEO MONTENEGRO"}, {"p": "JVJL93", "n": "CRISTIAN LUIS MARDONES LIZAMA TRANSPORTE"}, {"p": "JYJS88", "n": "ASODUCAM ANGOL"}, {"p": "DCVZ62", "n": "COMERCIALIZADORA EL VALLE SPA"}, {"p": "GXWC88", "n": "COMERCIALIZADORA EL VALLE SPA"}, {"p": "HVZZ46", "n": "COMERCIALIZADORA EL VALLE SPA"}, {"p": "LPYF67", "n": "COMERCIALIZADORA EL VALLE SPA"}, {"p": "LZJT88", "n": "COMERCIALIZADORA EL VALLE SPA"}, {"p": "PBFC65", "n": "COMERCIALIZADORA EL VALLE SPA"}, {"p": "SJFS13", "n": "COMERCIALIZADORA EL VALLE SPA"}, {"p": "SRGT36", "n": "COMERCIALIZADORA EL VALLE SPA"}, {"p": "SXVR94", "n": "TRANSPORTES STA. CLAUDIA LTDA"}, {"p": "TFYJ83", "n": "CAROLA CID ERICES"}, {"p": "KXHB61", "n": "CAROLA CID ERICES"}, {"p": "LCXP36", "n": "CAROLA CID ERICES"}, {"p": "RBJR67", "n": "CAROLA CID ERICES"}, {"p": "BRYR76", "n": "BENJAMIN TORRES ESPARZA EIRL"}, {"p": "CDSP79", "n": "BENJAMIN TORRES ESPARZA EIRL"}, {"p": "CDYR15", "n": "BENJAMIN TORRES ESPARZA EIRL"}, {"p": "CGHZ99", "n": "BENJAMIN TORRES ESPARZA EIRL"}, {"p": "CSFY59", "n": "BENJAMIN TORRES ESPARZA EIRL"}, {"p": "DDPP72", "n": "BENJAMIN TORRES ESPARZA EIRL"}, {"p": "DSRY36", "n": "BENJAMIN TORRES ESPARZA EIRL"}, {"p": "DTRV23", "n": "BENJAMIN TORRES ESPARZA EIRL"}, {"p": "HFVC99", "n": "BENJAMIN TORRES ESPARZA EIRL"}, {"p": "JFVV65", "n": "BENJAMIN TORRES ESPARZA EIRL"}, {"p": "JKFG17", "n": "BENJAMIN TORRES ESPARZA EIRL"}, {"p": "KVYP38", "n": "BENJAMIN TORRES ESPARZA EIRL"}, {"p": "DRCW97", "n": "ASODUCAM"}, {"p": "JKTR71", "n": "ASODUCAM"}, {"p": "JLJX25", "n": "ASODUCAM"}, {"p": "JLKT27", "n": "ASODUCAM"}, {"p": "JYJS87", "n": "ASODUCAM ANGOL"}, {"p": "PLHL10", "n": "ASODUCAM"}, {"p": "DJXJ25", "n": "ARTURO SILVA ALARCÓN/ BRYAN  CAMPOS"}, {"p": "WB1148", "n": "AMS TRANSPORTES SPA"}, {"p": "JJLJ12", "n": "ASODUCAM ANGOL"}, {"p": "DPPP68", "n": "ASODUCAM ANGOL"}, {"p": "HFVR43", "n": "ASODUCAM ANGOL"}, {"p": "FFTC40", "n": "ASODUCAM ANGOL"}, {"p": "DPJR90", "n": "TRANSPORTES VICTOR MATEO HIGUERAS MEZA E"}, {"p": "CHPL81", "n": "TRANSPORTES VICTOR MATEO HIGUERAS MEZA E"}, {"p": "ZN9256", "n": "LUIS ALEJANDRO RIOS LUENGO"}, {"p": "GZKG59", "n": "TRANSPORTES MAFERCAM SPA"}, {"p": "PCPR79", "n": "ASODUCAM ANGOL"}, {"p": "HYLD57", "n": "LUIS ALEJANDRO RIOS LUENGO"}, {"p": "... (these rows above are hidden in Excel, so a person looking at the sheet does not see them: rows 2 to 73, from \"CFSY27 | TRANSPORTES VICTOR MATEO HIGUERAS MEZA E | FLETE | EUGL | MR | LA COSEC…\"; rows 75 to 167, from \"HZLR71 | SOCIEDAD DE TRANSPORTES SAN IGNACIO LTDA | FLETE | TRAIGUIEN | NVA.ALDE…\")", "n": ""}], "predios": [{"a": "LA COSECHA PC 51 LOTE DOS", "n": "LA COSECHA PC 51 LOTE DOS"}, {"a": "FUNDO Ã‘ANCOMAHUIDA ", "n": "FUNDO ÑANCOMAHUIDA"}, {"a": "ÑANCOMAHUIDA LT A", "n": "FUNDO ÑANCOMAHUIDA"}, {"a": "BELLAVISTA", "n": "BELLAVISTA"}, {"a": "LA COSECHA PC 51 LOTE 1", "n": "LA COSECHA PC 51 LOTE 1"}, {"a": "FDO HUEQUEN LT B", "n": "FDO HUEQUEN LOTE B"}, {"a": "LA COSECHA PC 51 LOTE 2", "n": "LA COSECHA PC 51 LOTE 2"}, {"a": "FUNDO +æANCOMAHUIDA", "n": "FUNDO ÑANCOMAHUIDA"}, {"a": "LA AURORA PELLAHUEN", "n": "LA AURORA PELLAHUEN"}, {"a": "RED COLLICO", "n": "RED COLLICO"}, {"a": "HUI+æILHUE", "n": "HUIÑILHUE"}, {"a": "EL LAUREL LOTE D", "n": "EL LAUREL LOTE D"}, {"a": "TRIGALITO", "n": "TRIGALITO"}, {"a": "TRICALITO", "n": "TRIGALITO"}, {"a": "FUNDO ?ANCOMAHUIDA", "n": "FUNDO ÑANCOMAHUIDA"}, {"a": "SAN JORGE", "n": "SAN JORGE"}, {"a": "SAN LORENZO", "n": "SAN LORENZO"}, {"a": "PARCELA 14 PROYECTO TRANQUE +æANCO", "n": "TRANQUEÑANCO"}, {"a": "LA PE?A, DE LA HACIENDA CANAD?", "n": "LA PEÑA, DE LA HACIENDA CANADÁ"}, {"a": "LA PE+æA, DE LA HACIENDA CANAD+ü", "n": "LA PEÑA, DE LA HACIENDA CANADÁ"}, {"a": "CANADA HJ1", "n": "LA PEÑA, DE LA HACIENDA CANADÁ"}, {"a": "SANTA RAQUEL 1", "n": "SANTA RAQUEL 1"}, {"a": "2368-2369 SANTA RAQUEL", "n": "SANTA RAQUEL 1"}, {"a": "HUI?ILHUE", "n": "HUIÑILHUE"}, {"a": "PC 13 SURCO Y SEMILLA", "n": "PC 13 SURCO Y SEMILLA"}, {"a": "STA TERESA LOTE A", "n": "STA TERESA LOTE A"}, {"a": "CAUPOLICAN LOTE A 2", "n": "CAUPOLICAN LOTE A 2"}, {"a": "PC 41 SURCO Y SEMILLA", "n": "PC 41 SURCO Y SEMILLA"}, {"a": "LA PEÑA, DE LA HACIENDA CANADÁ", "n": "LA PEÑA, DE LA HACIENDA CANADÁ"}, {"a": "PARCELA 41 SURCO Y SEMILLA", "n": "PC 41 SURCO Y SEMILLA"}, {"a": "EL PEUMO", "n": "EL PEUMO"}, {"a": " LOTE 2 STA ANA ", "n": "LOTE 2 STA ANA "}, {"a": "LT 2 SANTA ANA", "n": "LOTE 2 STA ANA "}, {"a": "PC SECAR", "n": "PC SECAR"}, {"a": "PC 2 5 PROY PC SURCO Y SEMILLA", "n": "PC 2 5 PROY PC SURCO Y SEMILLA"}, {"a": "PC 2 - 5 PROYECTO PC SURCO Y SEMILLA", "n": "PC 2 5 PROY PC SURCO Y SEMILLA"}, {"a": "LOTE 2 STA ANA ", "n": "LOTE 2 STA ANA "}, {"a": "TRIGALITO LT B1 B2", "n": "TRIGALITO"}], "destinos": [{"a": "CP LINEA 3 MAPA", "n": "CP LINEA 3 MAPA"}, {"a": "PLANTA ASERRADERO  JCE - CUÃ‘IBAL", "n": "PLANTA ASERRADERO  JCE"}, {"a": "FABRICA PACIFICO", "n": "FABRICA PACIFICO"}, {"a": "FABRICA SANTA FE", "n": "FABRICA SANTA FE"}, {"a": "CN INV COLLIPULLI", "n": "CN INV COLLIPULLI"}, {"a": "CN ANGOL 4", "n": "C.ANGOL ARAUCO"}, {"a": "CONSORCIO LAUTARO", "n": "CONSORCIO LAUTARO"}, {"a": "PLANTA FORACTION", "n": "PLANTA FORACTION"}, {"a": "PLANTA EX DOLE", "n": "PLANTA EX DOLE"}], "tarifas": [{"o": "BELLAVISTA", "d": "FABRICA SANTA FE", "m": "", "v": "28000", "c": "2000"}, {"o": "FDO HUEQUEN LOTE B", "d": "CN INV COLLIPULLI", "m": "MR", "v": "46000", "c": ""}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "NVA.ALDEA", "m": "MR", "v": "15000", "c": "1500"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "POCO-POCO", "m": "M3", "v": "5000", "c": "1000"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "SAN GUILLERMO", "m": "MR", "v": "6000", "c": "1500"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "LOS ANDES", "m": "MR", "v": "13500", "c": "1500"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "CONSORCIO", "m": "M3", "v": "5000", "c": "1000"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "FULLGREEN", "m": "MR", "v": "6500", "c": "1500"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "C.ANGOL", "m": "MR", "v": "5000", "c": "1500"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "AITUE", "m": "M3", "v": "6000", "c": "1000"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "FABRICA PACIFICO", "m": "MR", "v": "8500", "c": "1500"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "PLANTA ASERRADERO  JCE", "m": "M3", "v": "8500", "c": "1000"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "C.CABRERO ARAUCO", "m": "MR", "v": "8500", "c": "1500"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "GINO JARA", "m": "M3", "v": "5000", "c": "1000"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "FORACTION", "m": "M3", "v": "17000", "c": "1000"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "C.COLLIPULLI-ARAUCO", "m": "MR", "v": "5000", "c": "1500"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "C.ANGOL-ARAUCO", "m": "MR", "v": "7500", "c": "1500"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "SANTA FE", "m": "MR", "v": "10500", "c": "1500"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "EMBALAJE ESTÁNDAR", "m": "MR", "v": "7500", "c": "1000"}, {"o": "LA COSECHA PC 51 LOTE 1", "d": "C.ANGOL", "m": "MR", "v": "5500", "c": "1500"}, {"o": "LA COSECHA PC 51 LOTE 1", "d": "CP LINEA 3 MAPA", "m": "MR", "v": "21500", "c": "1500"}, {"o": "LA COSECHA PC 51 LOTE 1", "d": "FABRICA SANTA FE", "m": "MR", "v": "7500", "c": "1500"}, {"o": "LA COSECHA PC 51 LOTE DOS", "d": "C.ANGOL", "m": "MR", "v": "5500", "c": "1500"}, {"o": "LA COSECHA PC 51 LOTE DOS", "d": "CP LINEA 3 MAPA", "m": "MR", "v": "21500", "c": "1500"}, {"o": "LA COSECHA PC 51 LOTE DOS", "d": "FABRICA SANTA FE", "m": "MR", "v": "7500", "c": "1500"}, {"o": "LA COSECHA PC 51 LOTE 2", "d": "FABRICA SANTA FE", "m": "MR", "v": "7500", "c": "1500"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "C.ANGOL ARAUCO", "m": "MR", "v": "7500", "c": "1500"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "FABRICA SANTA FE", "m": "MR", "v": "10500", "c": "1500"}, {"o": "HUIÑILHUE", "d": "LINEA 3 MAPA (ARAUCO)", "m": "MR", "v": "26500", "c": "1500"}, {"o": "HUIÑILHUE", "d": "CP LINEA 3 MAPA", "m": "MR", "v": "26500", "c": "1500"}, {"o": "EL LAUREL LOTE D", "d": "CMPC LAJA", "m": "MR", "v": "8000", "c": "1500"}, {"o": "EL LAUREL LOTE D", "d": "FABRICA PACIFICO", "m": "MR", "v": "8000", "c": "1500"}, {"o": "TRIGALITO", "d": "FABRICA PACIFICO", "m": "MR", "v": "11500", "c": "1500"}, {"o": "TRICALITO", "d": "FABRICA PACIFICO", "m": "MR", "v": "11500", "c": "1500"}, {"o": "SAN JORGE", "d": "FABRICA SANTA FE", "m": "MR", "v": "9500", "c": "1500"}, {"o": "SAN LORENZO", "d": "C.ANGOL ARAUCO", "m": "MR", "v": "15000", "c": "1500"}, {"o": "FUNDO ÑANCOMAHUIDA", "d": "CN INV COLLIPULLI", "m": "MR", "v": "5000", "c": "1500"}, {"o": "SAN LORENZO", "d": "CN ANGOL 4", "m": "MR", "v": "15000", "c": "1500"}, {"o": "BELLAVISTA", "d": "CONSORCIO LAUTARO", "m": "M3", "v": "10500", "c": "1500"}, {"o": "LA PEÑA, DE LA HACIENDA CANADÁ", "d": "C.ANGOL ARAUCO", "m": "MR", "v": "7500", "c": "1500"}, {"o": "TRANQUEÑANCO", "d": "C.ANGOL ARAUCO", "m": "MR", "v": "7500", "c": "1500"}, {"o": "LA PEÑA, DE LA HACIENDA CANADÁ", "d": "FABRICA SANTA FE", "m": "MR", "v": "16500", "c": "1500"}, {"o": "SANTA RAQUEL 1", "d": "FABRICA SANTA FE", "m": "MR", "v": "19000", "c": "1000"}, {"o": "SANTA RAQUEL 1", "d": "CN INV COLLIPULLI", "m": "MR", "v": "7000", "c": "1000"}, {"o": "BELLAVISTA", "d": "FABRICA PACIFICO", "m": "MR", "v": "24500", "c": "1500"}, {"o": "PC 13 SURCO Y SEMILLA", "d": "FABRICA SANTA FE", "m": "MR", "v": "16500", "c": "1500"}, {"o": "STA TERESA LOTE A", "d": "CN INV COLLIPULLI", "m": "MR", "v": "6500", "c": "1500"}, {"o": "CAUPOLICAN LOTE A 2", "d": "FABRICA PACIFICO", "m": "MR", "v": "21000", "c": "1000"}, {"o": "PC 41 SURCO Y SEMILLA", "d": "FABRICA SANTA FE", "m": "MR", "v": "16500", "c": "1500"}, {"o": "LA PEÑA, DE LA HACIENDA CANADÁ", "d": "CN INV COLLIPULLI", "m": "MR", "v": "5500", "c": "1500"}, {"o": "PC 41 SURCO Y SEMILLA", "d": "CN INV COLLIPULLI", "m": "MR", "v": "5500", "c": "1500"}, {"o": "LOTE 2 STA ANA ", "d": "PLANTA FORACTION", "m": "M3", "v": "14500", "c": "1000"}, {"o": "EL PEUMO", "d": "CP LINEA 3 MAPA", "m": "MR", "v": "28000", "c": "2000"}, {"o": "LOTE 2 STA ANA ", "d": "FABRICA PACIFICO", "m": "MR", "v": "12500", "c": "1500"}, {"o": "LOTE 2 STA ANA ", "d": "PLANTA FORACTION", "m": "MR", "v": "14000", "c": "1500"}, {"o": "LOTE 2 STA ANA ", "d": "PLANTA EX DOLE", "m": "M3", "v": "9500", "c": "1500"}, {"o": "PC SECAR", "d": "FABRICA SANTA FE", "m": "MR", "v": "11500", "c": "1500"}, {"o": "PC 2 5 PROY PC SURCO Y SEMILLA", "d": "FABRICA SANTA FE", "m": "MR", "v": "16500", "c": "1500"}, {"o": "PC 2 5 PROY PC SURCO Y SEMILLA", "d": "CN INV COLLIPULLI", "m": "MR", "v": "5500", "c": "1500"}], "codigos": [{"c": "EUGL", "um": "MR"}, {"c": "PINO RADIATA", "um": "M3"}, {"c": "0132", "um": "MR"}, {"c": "3434", "um": "MR"}, {"c": "3232", "um": "MR"}, {"c": "EUNI", "um": "MR"}, {"c": "3432", "um": "MR"}, {"c": "0102", "um": "MR"}, {"c": "TRAS-3.85", "um": "M3"}, {"c": "TRAS-3.20", "um": "M3"}, {"c": "M3 3,00", "um": "M3"}, {"c": "M3 3,20", "um": "M3"}, {"c": "M3 4,00", "um": "M3"}], "codLaudus": [{"c": "EUNI", "l": "3432 (1)"}, {"c": "3432", "l": "3432 (1)"}, {"c": "PINO RADIATA", "l": "TRIN-4,00 (1)"}, {"c": "EUNI 3,5 C/C", "l": "3432 (1)"}, {"c": "34 32", "l": "3432 (1)"}, {"c": "M3 3,00", "l": "TRAS-3.20 (1)"}, {"c": "M3 3,20", "l": "TRAS-3.20 (1)"}, {"c": "0132", "l": "0132 (1)"}, {"c": "3232", "l": "3232 (1)"}, {"c": "M3 4,00", "l": "TRIN-4,00 (1)"}], "cc": [{"rol": "295-15", "cc": "295-15 LAUTARO HIJUELA LOS PINOS"}, {"rol": "237-45", "cc": "237-45 LUMACO LAS CARMENES"}, {"rol": "1384-4", "cc": "1384-4 ANGOL EL LITRE"}, {"rol": "3290-36", "cc": "3290-36 CUNCO BELLAVISTA"}, {"rol": "254-8", "cc": "254-8 ERCILLA FUNDO HUEQUEN LT B"}, {"rol": "262-41", "cc": "262-41 COLLIPULLI RED COLLICO"}, {"rol": "238-25", "cc": "238-25 LUMACO LA AURORA PELLAHUEN"}, {"rol": "68-75", "cc": "68-75 RENAICO LA COSECHA PC 51"}, {"rol": "105-13", "cc": "105-13 LOS SAUCES SANTA INES"}, {"rol": "196-245", "cc": "196-245 COLLIPULLI PREDIO PC 3 SALTO CHA"}, {"rol": "196-4", "cc": "196-4 COLLIPULLI LTB FDO.ÑANCOMAHUIDA"}, {"rol": "68-357", "cc": "68-357 RENAICO LA COSECHA PC 51 LT 2"}, {"rol": "71-52", "cc": "71-52 RENAICO PARCELA 2 VENECIA"}, {"rol": "263-115", "cc": "263-115 COLLIPULLI EL LAUREL LOTE D"}, {"rol": "196-206", "cc": "196-206 COLLIPULLI LOTE A1 - 6A"}, {"rol": "301-128", "cc": "301-128 VILVUN DANUBIO PARCELA 1"}, {"rol": "1390-35", "cc": "1390-35 ANGOL HIJUELA N°1 LOTE 4"}, {"rol": "833-7", "cc": "833-7 TRAIGUEN HUIÑILHUE"}, {"rol": "539-4", "cc": "539-4 VICTORIA SAN GREGORIO"}, {"rol": "849-25", "cc": "849-25 TRIGALITO"}, {"rol": "214-107", "cc": "214-107 COLLIPULLI ST 4 PP LA SUERTE Y E"}, {"rol": "277-35", "cc": "277-35 LOS SAUCES CHORRILLOS"}, {"rol": "1401-13", "cc": "1401-13 ANGOL PC 53 MAITENREHUE"}, {"rol": "235-81", "cc": "235-81 PUREN GUADABA"}, {"rol": "1401-39", "cc": "1401-39 ANGOL EL AROMO LOTE C"}, {"rol": "1395-33", "cc": "1395-33 ANGOL SAN LORENZO"}, {"rol": "254-44", "cc": "254-44 ERCILLA SAN JORGE PTE"}, {"rol": "1442-96", "cc": "1442-96 ANGOL COLONIA LOLENCO PC 11 LOTE B"}, {"rol": "235-74", "cc": "235-74 LUMACO LOTE B COMUDES"}, {"rol": "234-53", "cc": "234-53 LUMACO LOS TEMOS LOTE 5"}, {"rol": "202-12", "cc": "202-12 CURACAUTIN SANTA FILOMENA"}, {"rol": "101-44", "cc": "101-44 LOS SAUCES HJ EL ORIENTE"}, {"rol": "277-33", "cc": "277-33 LOS SAUCES SAN RAMON HJ 3"}, {"rol": "277-32", "cc": "277-32 LOS SAUCES HIJUELA 2 SAN RAMON"}, {"rol": "1385-11", "cc": "1385-11 ANGOL LEALTAD LOTE A"}, {"rol": "70-6", "cc": "70-6 RENAICO LOTE A 2 FUNDO LA GLORIA"}, {"rol": "210-289", "cc": "210-289 COLLIPULLI HJ SAN LUIS CURACO"}, {"rol": "531-209", "cc": "531-209 VICTORIA FLORIDA LOTE B"}, {"rol": "849-138", "cc": "849-138 TRAIGUEN LOTE B POZO DE ORO"}, {"rol": "214-159", "cc": "214-159 COLLIPULLI LT 3-1"}, {"rol": "1405-132", "cc": "1405-132 ANGOL LT 2-D HJ2 EL MAITEN"}, {"rol": "1393-27", "cc": "1393-27 ANGOL LOTE N°1"}, {"rol": "538-142", "cc": "538-142 VICTORIA PROY QUINO PARCELA 5"}, {"rol": "1401-67", "cc": "1401-67 ANGOL PARCELA N°53 MAITENREHUE"}, {"rol": "191-66", "cc": "191-66 COLLIPULLI RED JOSE LIEN HJ 2 ORI"}, {"rol": "1455-5", "cc": "1455-5 ANGOL HIJUELA ÑIPAQUITO"}, {"rol": "196-29", "cc": "196-29 COLLIPULLI PC 11 SALTO CHANCAGUA"}, {"rol": "279-1", "cc": "279-1 LOS SAUCES LOTE NUMERO UNO"}, {"rol": "195-237", "cc": "195-237 COLLIPULLI LOTE 10 HUAPITRIO PC1"}, {"rol": "209-508", "cc": "209-508 LOS ALAMOS PITRA CUY CUY HJ 1 LT"}, {"rol": "806-23", "cc": "806-23 TRAIGUEN LOS NOTROS"}, {"rol": "194-353", "cc": "194-353 COLLIPULLI HIJUELA 25 COMUNIDAD"}, {"rol": "215-1", "cc": "215-1 SANTA BARBARA SAN LUIS LOS CASTAÑO"}, {"rol": "194-508", "cc": "194-508 COLLIPULLI HUAPITRIO"}, {"rol": "365-346", "cc": "365-346 ERCILLA LOTE N°9 SAN RAMON"}, {"rol": "613-101", "cc": "613-101 MULCHEN HJ SANTA ISABEL LT A Y B"}, {"rol": "129-80", "cc": "129-80 LOS SAUCES HIJUELA N 5"}, {"rol": "225-14", "cc": "225-14 PERQUENCO RED CARILAO HIJ 18"}, {"rol": "1550-140", "cc": "1550-140 LOS ANGELES HJ LOS CIPRECES"}, {"rol": "1387-20", "cc": "1387-20 ANGOL LOTE UNO B"}, {"rol": "225-287", "cc": "225-287 PUREN CAUPOLICAN LOTE A-2"}, {"rol": "1508-13", "cc": "1508-13 LOS ANGELES EL AROMO"}, {"rol": "1392-82", "cc": "1392-82 ANGOL LT5 A,B,C,D VEGAS BLANCAS"}, {"rol": "1392-116", "cc": "1392-116 ANGOL LOTE C2 VEGAS BLANCAS"}, {"rol": "283-25", "cc": "283-25 LOS SAUCES HIJUELA EL PINO"}, {"rol": "278-14", "cc": "278-14 LOS SAUCES MIRAFLORES PARCELA 1 Y"}, {"rol": "1443-221", "cc": "1443-221 ANGOL LTB 8 PC 1 FDO ALBOYANCO"}, {"rol": "401-32", "cc": "401-32 LUMACO EL LINGUE LT B-1"}, {"rol": "276-19", "cc": "276-19 LOS SAUCES EL PEUMO"}, {"rol": "214-16", "cc": "214-16 COLLIPULLI FUNDO CANADA HJ 1"}, {"rol": "279-37", "cc": "279-37 LOS SAUCES LOTE N° 2 STA.ANA"}, {"rol": "211-85", "cc": "211-85 COLLIPULLI PC 41 SURCO Y SEMILLA"}, {"rol": "1504-7", "cc": "1504-7 LOS ANGELES PC SECAR"}, {"rol": "211-69", "cc": "211-69 COLLIPULLI PC 2 5 PROY PC SURCO Y"}], "alias": [{"a": "70", "n": "TRANSPORTES LA CABAÑA"}, {"a": "71", "n": "TRANSPORTES LA CABAÑA"}, {"a": "TLA", "n": "TRANSPORTES LA CABAÑA"}, {"a": "T.L.C.", "n": "TRANSPORTES LA CABAÑA"}, {"a": "F.L.C.", "n": "TRANSPORTES LA CABAÑA"}, {"a": "MAICOL VAEZ", "n": "CAROLA CID ERICES"}, {"a": "ALEJANDRO BECERRA", "n": "TRANSPORTES ALEJANDRO ABEL BECERRA JARA EIRL"}, {"a": "GLADYS CABEZA", "n": "GLADYS DEL CARMEN CABEZA SANDOVAL"}, {"a": "TRANSPORTE EL RONCO SPA", "n": "TRANSPORTES EL RONCO SPA"}, {"a": "SC. DE TRANSPORTE SAN IGNACIO LTDA", "n": "SOCIEDAD DE TRANSPORTES SAN IGNACIO LTDA"}, {"a": "T. JOSE ELIAS REYES CARRASCO EMPRESA EIRL", "n": "TRANSPORTES JOSE ELIAS  REYES CARRASCO EIRL"}, {"a": "JUAN TOLEDO", "n": "JUAN EDUARDO TOLEDO QUEZADA"}, {"a": "T. GABRIEL ROMERO EIRL", "n": "TRANSPORTES GABRIEL RAUL ROMERO BELTRAN EIRL"}, {"a": "T. TRANSFOAR LTDA", "n": "TRANSPORTES TRANSFOAR LTDA"}, {"a": "T. ERNESTO GONZALEZ CAMPOS EIRL", "n": "TRANSP. ERNESTO MAURICIO GONZALEZ CAMPOS EIRL"}, {"a": "JOSE R. GONZALEZ", "n": "JOSE RAUL GONZALEZ BAHAMONDES"}, {"a": "T. ALVEAL SPA", "n": "TRANSPORTES ALVEAL SPA"}, {"a": "T. JONATHAN BURGOS EIRL", "n": "TRANSPORTES JONATHAN EDUARDO BURGOS REYES E.I.R.L."}, {"a": "OSCAR ROCHA", "n": "OSCAR ALBERTO ROCHA ESCOBAR"}, {"a": "TRANSPORTE ALVEAL SPA", "n": "TRANSPORTES ALVEAL SPA"}, {"a": "T. ERNESTO MAURICIO GONZALEZ CAMPOS EIRL", "n": "TRANSP. ERNESTO MAURICIO GONZALEZ CAMPOS EIRL"}, {"a": "T. JONATHAN BURGOS REYES EIRL", "n": "TRANSPORTES JONATHAN EDUARDO BURGOS REYES E.I.R.L."}, {"a": "LUIS RIOS LUENGO", "n": "LUIS ALEJANDRO RIOS LUENGO"}, {"a": "T MARBEN SPA", "n": "TRANSPORTES MARBEN SPA"}, {"a": "T. GABRIEL ROMERO BELTRAN EIRL", "n": "TRANSPORTES GABRIEL RAUL ROMERO BELTRAN EIRL"}, {"a": "TRANSPORTE JOSE ZAPATA MORA EIRL", "n": "TRANSPORTES  JOSE RENE ZAPATA MORA EIRL"}, {"a": "TRANSPORTES TRANSFOAR LIMITADA", "n": "TRANSPORTES TRANSFOAR LTDA"}, {"a": "VICTOR HIGUERAS", "n": "TRANSPORTES VICTOR MATEO HIGUERAS MEZA E"}, {"a": "TRANSPORTE JBENNY SPA", "n": "TRANSPORTES JBENNY SPA"}], "ultimoCarguio": [{"a": "BELLAVISTA", "n": "MADERAS Y TRANSPORTES ALPHA SPA"}, {"a": "HUIÑILHUE", "n": "JOSE MEDINA"}, {"a": "FUNDO ÑANCOMAHUIDA", "n": "LA CABAÑA"}, {"a": "PC 13 SURCO Y SEMILLA", "n": "JOSE FLORES LEITON"}, {"a": "SANTA RAQUEL 1", "n": "FORESTAL RIO HUEQUEN"}, {"a": "PC 41 SURCO Y SEMILLA", "n": "TRANSPORTES TRANSFOAR LTDA"}, {"a": "LA PEÑA, DE LA HACIENDA CANADÁ", "n": "TRANSPORTES TRANSFOAR LTDA"}, {"a": "EL PEUMO", "n": "TRANSPORTES ALEJANDRO ABEL BECERRA JARA EIRL"}, {"a": "PC 2 5 PROY PC SURCO Y SEMILLA", "n": "TRANSPORTES TRANSFOAR LTDA"}], "proveedores": ["ALEX PARADA", "ALVARO FLORES", "AREVALO", "ASODUCAM", "ASODUCAM ANGOL", "BELARMINO M", "BELARMINO MUÑOZ", "BENJAMIN TORRES E.I.R.L", "BENJAMIN TORRES EIRL", "BENJAMIN TORRES ESPARZA EIRL", "CAROLA CID ERICES", "COMERCIALIZADORA EL VALLE SPA", "CRISTIAN LUIS MARDONES LIZAMA TRANSPORTE", "CRISTIAN MARDONES", "CRSTIAN MARDONES", "Cargio", "ESFORT SAN MARCO SPA", "ESFORT SAN MARCOS SPA", "FORESTAL RIO HUEQUEN", "FRESIA MIRIAM FERREIRA FUENTES", "Flete", "GERMAN OPAZO", "GLADYS CABEZA SANDOVAL", "GLADYS DEL CARMEN CABEZA SANDOVAL", "HECTOR TORRES", "JAIME MEDINA", "JOEL BECERRA", "JORGE RAMIREZ", "JOSE ESCALONA", "JOSE FLORES LEITON", "JOSE MEDINA", "JOSE PEREDA JARA", "JOSE RAUL GONZALEZ BAHAMONDES", "JOSE RAUL GONZALEZ BAHAMONDEZ", "JOSE UNDA", "JOSE ZAPATA MORA EIRL", "JUAN EDUARDO TOLEDO QUEZADA", "JUAN PABLO ALBORNOS", "JUAN TOLEDO", "JUAN VERA", "LA CABAÑA", "LUIS ALEJANDRO RIOS LUENGO", "MADERAS Y TRANSPORTES ALPHA SPA", "MARCO AURELIO ROA MUÑOZ", "OSCAR ALBERTO ROCHA ESCOBAR", "SOCIEDAD DE TRANSPORTES SAN IGNACIO LTDA", "T. BERLARMINO MUÑOZ EIRL", "T. CRISTINA ESCALONA SAGREDO E.I.R.L", "T. EL RONCO SPA", "T. ERWIN  BECERRA JARA EIRL", "T. JOSE CASTILLO EIRL", "T. JUAN CARLOS VALDEBETINO E.I.R.L", "T. LA CABAÑA", "T. LORETO DEL PILAR C. RIQUELME E.I.R.L", "T. MARTINEZ SPA", "T. RONAL FLORES E.I.R.L", "TLA", "TRANSDUMO SUR SPA", "TRANSP. ERNESTO MAURICIO GONZALEZ CAMPOS EIRL", "TRANSPOPRTES CASTILLO LTDA", "TRANSPORTE EL RONCO SPA", "TRANSPORTES  JOSE RENE ZAPATA MORA EIRL", "TRANSPORTES ALEJANDRO ABEL BECERRA JARA EIRL", "TRANSPORTES ALVEAL SPA", "TRANSPORTES BELARMINO SEGUNDO MUÑOZ AGUILERA EIRL", "TRANSPORTES CASTILLO LTDA", "TRANSPORTES EL RONCO SPA", "TRANSPORTES ERWIN MIGUEL BECERRA JARA EIRL", "TRANSPORTES GABRIEL RAUL ROMERO BELTRAN EIRL", "TRANSPORTES HERNAN LIMITADA", "TRANSPORTES JBENNY SPA", "TRANSPORTES JONATHAN EDUARDO BURGOS REYES E.I.R.L.", "TRANSPORTES JOSE ELIAS  REYES CARRASCO EIRL", "TRANSPORTES LA CABAÑA", "TRANSPORTES MAFERCAM SPA", "TRANSPORTES MARBEN SPA", "TRANSPORTES ROLANDO AREVALO  MORA EIRL", "TRANSPORTES SAUCE SPA", "TRANSPORTES TRANSFOAR LTDA", "TRANSPORTES VICTOR MATEO HIGUERAS MEZA E", "TRANSVER SPA"], "empresa": {"razon": "SOC. AGRICOLA Y FORESTAL LA CABAÑA LTDA.", "rut": "77.684.700-3", "dir": "PEDRO DE OÑA 299A", "comuna": "ANGOL", "tel": "45-2656414 - 979898756", "giro": "SERVICIOS FORESTALES", "email": "anamaria@forestallacabana.cl"}, "carguioUltimo": 13};
+/* ═══════════════ CONSOLIDADOR DE FLETES ═══════════════
+   Pestaña aparte. No cambia el generador: entrega la Base armada como un Excel en memoria a leerArchivo(). */
+const CX = {
+  listo: false, modo: 'ok', param: null, ix: null, contador: null,
+  archivos: [], semanas: {}, semInfo: {}, semId: '', decisiones: {}, incluir: new Set(),
+  regCache: new Map(), res: null, registradas: new Map(), filtro: 'todo', tabla: 'alias', sucio: false
+};
+const CX_RE_PRIV = /DATOS\s*TRANSP|BANCO|CUENTA/i;
+const cxEl = id => document.getElementById(id);
+const cxClon = o => JSON.parse(JSON.stringify(o));
+const cxN3 = n => Number(n || 0).toLocaleString('es-CL', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
+function cxSt(msg, tipo) { const e = cxEl('cx-st'); e.className = 'status ' + (tipo || 'info'); e.textContent = msg; }
+
+/* ── Inicio y modo ── */
+async function consIniciar() {
+  if (CX.listo) return;
+  CX.listo = true;
+  cxConectarDrop();
+  CX.param = cxClon(CX_SEED);
+  try {
+    const s = await db.doc('consolidador/param').get();
+    if (s.exists) CX.param = Object.assign(cxClon(CX_SEED), s.data());
+    else CX.modo = 'nuevo';
+    const c = await db.doc('consolidador/contador').get();
+    CX.contador = c.exists ? Number(c.data().ultimo) : Number(CX.param.carguioUltimo || 0);
+    const q = await db.collection('consolidador_semanas').get();
+    q.forEach(d => CX.semanas[d.id] = d.data());
+  } catch (e) {
+    CX.modo = 'local';
+    CX.contador = Number(CX.param.carguioUltimo || 0);
+  }
+  cxReindexar();
+  cxModo();
+  cxTablaSelect();
+}
+function cxModo() {
+  const m = cxEl('cx-modo');
+  m.classList.toggle('err', CX.modo === 'local');
+  m.textContent = CX.modo === 'local'
+    ? 'Sin permiso para guardar en Firestore: publica las reglas nuevas. Mientras, trabaja con las tablas incluidas y no guarda cambios.'
+    : CX.modo === 'nuevo' ? 'Tablas iniciales cargadas. Se guardan en Firestore con el primer cambio.' : 'Tablas y nombres guardados en Firestore';
+}
+function cxReindexar() {
+  CX.ix = CONS.indexar(CX.param);
+  const dl = (id, lst) => { cxEl(id).innerHTML = [...new Set(lst)].filter(Boolean).sort((a, b) => a.localeCompare(b, 'es')).map(v => '<option value="' + esc(v) + '">').join(''); };
+  dl('cx-dl-nombres', CX.ix.nombres);
+  dl('cx-dl-predios', (CX.param.predios || []).map(r => r.n).concat((CX.param.tarifas || []).map(r => r.o)));
+  dl('cx-dl-destinos', (CX.param.destinos || []).map(r => r.n).concat((CX.param.tarifas || []).map(r => r.d)));
+}
+function cxVer(v) {
+  cxEl('cx-sem').classList.toggle('hidden', v !== 'sem');
+  cxEl('cx-tab').classList.toggle('hidden', v !== 'tab');
+  cxEl('cx-stab-sem').classList.toggle('on', v === 'sem');
+  cxEl('cx-stab-tab').classList.toggle('on', v === 'tab');
+  if (v === 'tab') cxTablaRender();
+  else if (CX.sucio) { CX.sucio = false; cxReindexar(); if (CX.archivos.length) cxConsolidar(); }
+}
+
+/* ── Guardar tablas ── */
+// Agrega una fila a una tabla leyendo antes lo último guardado, para no pisar cambios de otra persona.
+async function cxAgregar(tabla, fila, igual) {
+  const aplicar = p => {
+    p[tabla] = p[tabla] || [];
+    const i = p[tabla].findIndex(r => igual(r));
+    if (i >= 0) p[tabla][i] = fila; else p[tabla].push(fila);
+    return p;
+  };
+  if (CX.modo === 'local') { aplicar(CX.param); return; }
+  const ref = db.doc('consolidador/param');
+  try {
+    await db.runTransaction(async tx => {
+      const s = await tx.get(ref);
+      const p = s.exists ? Object.assign(cxClon(CX_SEED), s.data()) : cxClon(CX.param);
+      aplicar(p);
+      tx.set(ref, p);
+      CX.param = p;
+    });
+    if (CX.modo === 'nuevo') { CX.modo = 'ok'; cxModo(); }
+  } catch (e) {
+    aplicar(CX.param);
+    cxSt('No se pudo guardar en Firestore (' + (e.code || e.message) + '). El cambio queda solo en esta sesión.', 'err');
+  }
+}
+async function cxGuardarParam(avisar) {
+  if (CX.modo === 'local') { cxSt('Sin permiso para guardar: publica las reglas nuevas de Firestore. Los cambios quedan solo en esta sesión.', 'err'); cxReindexar(); return; }
+  try {
+    const limpio = cxClon(CX.param);
+    ['patentes', 'predios', 'destinos', 'tarifas', 'codigos', 'codLaudus', 'cc', 'alias', 'ultimoCarguio'].forEach(t => {
+      limpio[t] = (limpio[t] || []).filter(r => Object.values(r).some(v => String(v ?? '').trim()));
+    });
+    limpio.proveedores = (limpio.proveedores || []).filter(v => String(v).trim());
+    await db.doc('consolidador/param').set(limpio);
+    await db.doc('consolidador/contador').set({ ultimo: Number(CX.contador) || 0 }, { merge: true });
+    CX.param = limpio;
+    if (CX.modo === 'nuevo') { CX.modo = 'ok'; cxModo(); }
+    cxReindexar();
+    if (avisar) { cxTablaRender(); cxEl('cx-tnota').textContent = '✓ Cambios guardados. ' + cxEl('cx-tnota').textContent; }
+    CX.sucio = true;
+  } catch (e) { cxEl('cx-tnota').textContent = 'No se pudo guardar: ' + (e.code || e.message); }
+}
+
+/* ── Archivos ── */
+function cxConectarDrop() {
+  const dz = cxEl('cx-dz'), fi = cxEl('cx-fi');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+  dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); cxLeer([...e.dataTransfer.files]); });
+  fi.addEventListener('change', e => { cxLeer([...e.target.files]); fi.value = ''; });
+}
+function cxLeerUno(file) {
+  return new Promise(res => {
+    const r = new FileReader();
+    r.onload = e => {
+      const a = { nombre: file.name, hojas: [], plantas: [], sups: [] };
+      try {
+        const wb = XLSX.read(e.target.result, { type: 'array' });
+        wb.SheetNames.forEach(h => {
+          // Hojas con datos bancarios u otros datos privados: no se leen.
+          if (CX_RE_PRIV.test(h)) { a.hojas.push({ hoja: h, tipo: 'privada', n: 0 }); return; }
+          const aoa = XLSX.utils.sheet_to_json(wb.Sheets[h], { header: 1, raw: true, defval: '' });
+          const d = CONS.detectarHoja(aoa, h);
+          let n = 0;
+          if (d.tipo === 'planta') { const f = CONS.leerPlanta(aoa, d, file.name); a.plantas.push(...f); n = f.length; }
+          else if (d.tipo === 'supervisor') { const f = CONS.leerSupervisor(aoa, d, file.name + ' / ' + h); a.sups.push(f); n = f.length; }
+          a.hojas.push({ hoja: h, tipo: d.tipo, fuente: d.fuente || '', n, predio: d.encabezado ? d.encabezado.predio : '' });
+        });
+      } catch (err) { a.error = err.message; }
+      res(a);
+    };
+    r.onerror = () => res({ nombre: file.name, hojas: [], plantas: [], sups: [], error: 'no se pudo leer' });
+    r.readAsArrayBuffer(file);
+  });
+}
+async function cxLeer(files) {
+  if (!files.length) return;
+  await consIniciar();
+  cxSt('Leyendo ' + files.length + ' archivo(s)…', 'info');
+  for (const f of files) {
+    const a = await cxLeerUno(f);
+    CX.archivos = CX.archivos.filter(x => x.nombre !== a.nombre); // volver a cargar un archivo lo reemplaza
+    CX.archivos.push(a);
+  }
+  cxArchivosRender();
+  cxSemanas();
+  await cxConsolidar();
+}
+function cxQuitar(i) { CX.archivos.splice(i, 1); cxArchivosRender(); cxSemanas(); cxConsolidar(); }
+function cxLimpiar() {
+  CX.archivos = []; CX.res = null; CX.decisiones = {}; CX.incluir = new Set();
+  ['cx-archivos', 'cx-cards', 'cx-aviso', 'cx-prob', 'cx-carg', 'cx-guias', 'cx-otras'].forEach(id => cxEl(id).innerHTML = '');
+  cxEl('cx-cards').classList.remove('on'); cxEl('cx-ctrl').classList.remove('on'); cxEl('cx-acciones').classList.add('hidden');
+  cxSt('', 'info'); cxEl('cx-st').className = 'status';
+}
+function cxArchivosRender() {
+  const txt = h => h.tipo === 'planta' ? 'Recepción ' + h.fuente + ': ' + h.n + ' guías'
+    : h.tipo === 'supervisor' ? 'Supervisor' + (h.predio ? ' (' + h.predio + ')' : '') + ': ' + h.n + ' guías'
+    : h.tipo === 'privada' ? 'No se lee (datos privados)'
+    : h.tipo === 'sin_carguio' ? 'Sin columnas de flete ni carguío, no se usa'
+    : 'No reconocida';
+  cxEl('cx-archivos').innerHTML = CX.archivos.length ? '<table class="cx-files">' + CX.archivos.map((a, i) =>
+    '<tr><td><b>' + esc(a.nombre) + '</b>' + (a.error ? ' <span style="color:var(--red)">' + esc(a.error) + '</span>' : '') + '</td><td>' +
+    a.hojas.filter(h => h.tipo !== 'desconocida' || a.hojas.length === 1).map(h => esc(h.hoja) + ': ' + esc(txt(h))).join('<br>') +
+    '</td><td style="text-align:right"><button class="cx-del" title="Quitar" onclick="cxQuitar(' + i + ')">✕</button></td></tr>').join('') + '</table>' : '';
+}
+function cxTodo() {
+  const plantas = [], sups = [];
+  CX.archivos.forEach(a => { plantas.push(...a.plantas); sups.push(...a.sups); });
+  return { plantas, sup: CONS.unirSupervisores(sups) };
+}
+function cxSemanas() {
+  const { plantas, sup } = cxTodo();
+  const cnt = {};
+  plantas.forEach(r => { if (!r.fecha) return; const w = CONS.semanaISO(r.fecha); cnt[w.id] = cnt[w.id] || { n: 0, s: 0, w }; cnt[w.id].n++; if (sup.has(r.guia)) cnt[w.id].s++; });
+  const ids = Object.keys(cnt).sort().reverse();
+  const sel = cxEl('cx-semsel');
+  if (!ids.length) { sel.innerHTML = ''; cxEl('cx-ctrl').classList.remove('on'); return; }
+  if (!ids.includes(CX.semId)) {
+    CX.semId = ids.slice().sort((a, b) => (cnt[b].s - cnt[a].s) || (cnt[b].n - cnt[a].n))[0];
+  }
+  const fmt = f => f.slice(8, 10) + '-' + f.slice(5, 7);
+  CX.semInfo = {}; ids.forEach(id => CX.semInfo[id] = cnt[id].w);
+  sel.innerHTML = ids.map(id => { const c = cnt[id]; return '<option value="' + id + '"' + (id === CX.semId ? ' selected' : '') + '>Semana ' + c.w.sem + ' (' + fmt(c.w.lunes) + ' al ' + fmt(c.w.domingo) + '), ' + c.n + ' guías de planta, ' + c.s + ' con supervisor</option>'; }).join('');
+  cxEl('cx-ctrl').classList.add('on');
+}
+
+/* ── Consolidar ── */
+function cxEntrada(registradas) {
+  const { plantas, sup } = cxTodo();
+  const doc = CX.semanas[CX.semId] || {};
+  const excl = new Map();
+  Object.entries(CX.semanas).forEach(([id, d]) => {
+    if (id === CX.semId) return;
+    (d.lineas || []).forEach(l => (l.guias || []).forEach(g => excl.set(String(g), 'línea de carguío ' + l.n + ' (semana ' + id.split('-')[1] + ')')));
+  });
+  return {
+    plantas, sup, ix: CX.ix, semanaId: CX.semId, empresa: CX.param.empresa || {},
+    decisiones: Object.assign({}, doc.decisiones || {}, CX.decisiones), excluirCarguio: excl, incluir: CX.incluir, registradas
+  };
+}
+const cxStr = r => { const o = {}; Object.keys(r).forEach(k => o[k] = r[k] === null || r[k] === undefined ? '' : String(r[k])); return o; };
+async function cxConsolidar() {
+  CX.semId = cxEl('cx-semsel').value || CX.semId;
+  if (!CX.archivos.length || !CX.semId) { cxLimpiarResultado(); return; }
+  let res = CONS.consolidar(cxEntrada(null));
+  // Guías ya registradas en proformas (misma clave que usa el generador)
+  CX.registradas = new Map();
+  if (res.base.length) {
+    try {
+      const claves = res.base.map(r => ({ g: String(r['NºG/D']), k: claveRegistro(cxStr(r)) }));
+      const faltan = claves.filter(c => !CX.regCache.has(c.k)).map(c => c.k);
+      if (faltan.length) { const ex = await buscarRegistros(faltan); faltan.forEach(k => CX.regCache.set(k, ex.has(k) ? (ex.get(k).folio || 's/n') : null)); }
+      claves.forEach(c => { const f = CX.regCache.get(c.k); if (f) CX.registradas.set(c.g, f); });
+    } catch (e) { /* sin acceso a registros: el generador igual revisa duplicados */ }
+  }
+  if (CX.registradas.size) res = CONS.consolidar(cxEntrada(CX.registradas));
+  CX.res = res;
+  cxRender();
+}
+function cxLimpiarResultado() {
+  ['cx-cards', 'cx-aviso', 'cx-prob', 'cx-carg', 'cx-guias', 'cx-otras'].forEach(id => cxEl(id).innerHTML = '');
+  cxEl('cx-acciones').classList.add('hidden');
+}
+
+/* ── Pantalla ── */
+function cxRender() {
+  const r = CX.res, w = CX.semId.split('-')[1];
+  const bloq = r.filas.filter(f => !f.ok).length;
+  const nProb = r.problemas.size;
+  cxEl('cx-cards').classList.add('on');
+  cxEl('cx-cards').innerHTML = [
+    ['Guías semana ' + Number(w), r.filas.length], ['Filas Base (flete)', r.base.length], ['Líneas de carguío', r.lineasCarguio.length],
+    ['Transportes La Cabaña', r.lc.length], ['Por resolver', nProb ? nProb + ' (' + bloq + ' guías)' : '0']
+  ].map(([l, v], i) => '<div class="card"' + (i === 4 && nProb ? ' style="border-top-color:var(--red)"' : '') + '><div class="cl">' + esc(l) + '</div><div class="cv">' + esc(String(v)) + '</div></div>').join('');
+  const otras = Object.entries(r.otrasSemanas).map(([k, n]) => (k === 'sin fecha' ? 'sin fecha' : 'sem ' + Number(k.split('-')[1])) + ': ' + n).join(', ');
+  cxEl('cx-semhint').textContent = otras ? 'Fuera de esta semana (no se usan): ' + otras : '';
+  // Avisos generales
+  let av = '';
+  const nReg = CX.registradas.size;
+  if (nReg) {
+    const folios = [...new Set(CX.registradas.values())].slice(0, 8).join(', ');
+    av += '<div class="dup-box"><h4>' + nReg + ' guía' + (nReg > 1 ? 's' : '') + ' ya en proformas</h4>Quedan fuera de la Base, junto a su carguío. Proformas: ' + esc(folios) +
+      (nReg >= (r.base.length + nReg) / 2 ? '<br><b>La mayor parte de esta semana ya está en proformas.</b>' : '') + '</div>';
+  }
+  if (r.dobles.length) av += '<div class="dup-box">Guías que vienen en dos recepciones distintas (se usó la primera): ' + esc(r.dobles.slice(0, 20).join(', ')) + '</div>';
+  if (!CX.archivos.some(a => a.sups.length)) av += '<div class="dup-box">No hay planillas de supervisores cargadas: sin ellas casi todo queda por resolver.</div>';
+  cxEl('cx-aviso').innerHTML = av;
+  cxProblemasRender();
+  cxCarguioRender();
+  cxGuiasRender();
+  cxOtrasRender();
+  cxEl('cx-acciones').classList.remove('hidden');
+  cxSt(nProb ? 'Faltan ' + nProb + ' cosas por resolver (en rojo). Esas guías no entran a la Base hasta resolverlas.' : '✓ Todo resuelto. ' + r.base.length + ' fletes y ' + r.lineasCarguio.length + ' líneas de carguío listos.', nProb ? 'err' : 'ok');
+}
+
+const CX_TIPOS = {
+  nombre: 'Nombres nuevos (se guardan en el diccionario)', patente_nueva: 'Patentes sin transportista', predio: 'Predios sin equivalencia',
+  destino: 'Destinos sin equivalencia', tarifa: 'Tramos sin tarifa', sin_carguio: 'Predios sin carguío informado', patente: 'Patente distinta entre planta y supervisor'
+};
+function cxProblemasRender() {
+  const r = CX.res;
+  if (!r.problemas.size) { cxEl('cx-prob').innerHTML = ''; return; }
+  const grupos = {};
+  r.problemas.forEach(p => (grupos[p.tipo] = grupos[p.tipo] || []).push(p));
+  let h = '';
+  Object.keys(CX_TIPOS).filter(t => grupos[t]).forEach(t => {
+    h += '<div class="cx-box rojo"><h4>' + esc(CX_TIPOS[t]) + ' · ' + grupos[t].length +
+      (t === 'nombre' && grupos[t].length > 1 ? ' <button class="ab" onclick="cxAceptarNombres()">Aceptar todas las propuestas</button>' : '') + '</h4>';
+    grupos[t].forEach(p => { h += cxProbFila(p); });
+    h += '</div>';
+  });
+  cxEl('cx-prob').innerHTML = h;
+}
+function cxGuiasTxt(p) { const g = p.guias; return g.length + ' guía' + (g.length > 1 ? 's' : '') + ': ' + g.slice(0, 6).join(', ') + (g.length > 6 ? '…' : ''); }
+function cxProbFila(p) {
+  const id = 'cx-p-' + btoa(unescape(encodeURIComponent(p.clave))).replace(/[^a-zA-Z0-9]/g, '');
+  const cl = esc(JSON.stringify(p.clave));
+  const msg = '<div class="cx-msg">' + esc(p.msg) + '<small>' + esc(cxGuiasTxt(p)) + '</small>';
+  if (p.tipo === 'nombre') {
+    const sug = CONS.sugerencia(p, CX.ix);
+    const chips = CONS.proponer(p.raw, CX.ix.nombres, 3).filter(x => x.score > 0.3).map(x => '<button class="cx-chip" onclick="cxEl(\'' + id + '\').value=this.dataset.v" data-v="' + esc(x.nombre) + '">' + esc(x.nombre) + '</button>').join('');
+    return '<div class="cx-pr">' + msg + (p.sugerida ? '<small>La patente figura de ' + esc(p.sugerida) + '</small>' : '') + chips + '</div>' +
+      '<input id="' + id + '" list="cx-dl-nombres" value="' + esc(sug) + '"/><button class="ab" onclick="cxResolver(' + cl + ',\'' + id + '\')">Confirmar</button></div>';
+  }
+  if (p.tipo === 'patente_nueva') return '<div class="cx-pr">' + msg + '</div><input id="' + id + '" list="cx-dl-nombres" placeholder="Transportista de la patente"/><button class="ab" onclick="cxResolver(' + cl + ',\'' + id + '\')">Guardar</button></div>';
+  if (p.tipo === 'predio') {
+    const top = CONS.proponer(p.raw, (CX.param.predios || []).map(r => r.n), 1)[0];
+    return '<div class="cx-pr">' + msg + '</div><input id="' + id + '" list="cx-dl-predios" value="' + esc(top && top.score >= 0.5 ? top.nombre : '') + '" placeholder="PREDIO 2"/><button class="ab" onclick="cxResolver(' + cl + ',\'' + id + '\')">Guardar</button></div>';
+  }
+  if (p.tipo === 'destino') {
+    const top = CONS.proponer(p.raw, (CX.param.destinos || []).map(r => r.n), 1)[0];
+    return '<div class="cx-pr">' + msg + '</div><input id="' + id + '" list="cx-dl-destinos" value="' + esc(top && top.score >= 0.5 ? top.nombre : '') + '" placeholder="DESTINO2"/><button class="ab" onclick="cxResolver(' + cl + ',\'' + id + '\')">Guardar</button></div>';
+  }
+  if (p.tipo === 'tarifa') return '<div class="cx-pr">' + msg + '</div>Flete $<input class="cx-n" id="' + id + '-v" inputmode="numeric"/> Carguío $<input class="cx-n" id="' + id + '-c" inputmode="numeric"/> UM <input class="cx-n" id="' + id + '-m" value="' + esc(p.um || 'MR') + '"/><button class="ab" onclick="cxResolver(' + cl + ',\'' + id + '\')">Guardar tarifa</button></div>';
+  if (p.tipo === 'sin_carguio') return '<div class="cx-pr">' + msg + '<small>Elige quién cargó en este predio esta semana.</small></div>' +
+    '<button class="ab" onclick="cxDecidir(' + cl + ',\'#MISMO\')">El mismo transportista (Si)</button>' +
+    '<input id="' + id + '" list="cx-dl-nombres" value="' + esc(p.sugerida || '') + '" placeholder="Contratista de carguío"/><button class="ab" onclick="cxDecidir(' + cl + ',cxEl(\'' + id + '\').value)">Otro contratista</button>' +
+    '<button class="ab" onclick="cxDecidir(' + cl + ',\'#NINGUNO\')">Sin carguío</button></div>';
+  if (p.tipo === 'patente') return '<div class="cx-pr">' + msg + '</div><button class="ab" onclick="cxDecidir(' + cl + ',\'ok\')">Es la misma guía, seguir</button></div>';
+  return '<div class="cx-pr">' + msg + '</div></div>';
+}
+async function cxResolver(clave, id) {
+  const p = CX.res.problemas.get(clave); if (!p) return;
+  const val = (cxEl(id) ? cxEl(id).value : '').trim();
+  const T = CONS.normTxt;
+  if (p.tipo === 'nombre') {
+    if (!val) return cxSt('Escribe o elige el nombre oficial.', 'err');
+    await cxAgregar('alias', { a: p.raw, n: val }, r => T(r.a) === T(p.raw));
+  } else if (p.tipo === 'patente_nueva') {
+    if (!val) return cxSt('Escribe el transportista de la patente.', 'err');
+    await cxAgregar('patentes', { p: p.raw, n: val }, r => CONS.normPat(r.p) === p.raw);
+  } else if (p.tipo === 'predio') {
+    if (!val) return cxSt('Escribe el PREDIO 2.', 'err');
+    await cxAgregar('predios', { a: p.raw, n: val }, r => T(r.a) === T(p.raw));
+  } else if (p.tipo === 'destino') {
+    if (!val) return cxSt('Escribe el DESTINO2.', 'err');
+    await cxAgregar('destinos', { a: p.raw, n: val }, r => T(r.a) === T(p.raw));
+  } else if (p.tipo === 'tarifa') {
+    const v = num_(cxEl(id + '-v').value), c = num_(cxEl(id + '-c').value), m = cxEl(id + '-m').value.trim().toUpperCase();
+    if (!v) return cxSt('Falta el valor del flete.', 'err');
+    await cxAgregar('tarifas', { o: p.predio2, d: p.destino2, m, v: String(v), c: c ? String(c) : '' }, r => T(r.o) === T(p.predio2) && T(r.d) === T(p.destino2) && T(r.m) === T(m));
+  }
+  cxReindexar();
+  await cxConsolidar();
+}
+async function cxAceptarNombres() {
+  const lst = [...CX.res.problemas.values()].filter(p => p.tipo === 'nombre');
+  const filas = lst.map(p => ({ a: p.raw, n: CONS.sugerencia(p, CX.ix) })).filter(r => r.n);
+  if (!filas.length) return;
+  const ok = await confirmar('Aceptar nombres propuestos', '<p style="font-size:.82rem;margin-bottom:8px">Se guardan estas equivalencias:</p><ul style="font-size:.78rem;margin-left:18px;max-height:300px;overflow:auto">' +
+    filas.map(r => '<li>' + esc(r.a) + ' → <b>' + esc(r.n) + '</b></li>').join('') + '</ul>', 'Guardar ' + filas.length);
+  if (!ok) return;
+  const T = CONS.normTxt;
+  if (CX.modo === 'local') filas.forEach(f => { CX.param.alias = (CX.param.alias || []).filter(r => T(r.a) !== T(f.a)); CX.param.alias.push(f); });
+  else {
+    try {
+      const ref = db.doc('consolidador/param');
+      await db.runTransaction(async tx => {
+        const s = await tx.get(ref);
+        const p = s.exists ? Object.assign(cxClon(CX_SEED), s.data()) : cxClon(CX.param);
+        filas.forEach(f => { p.alias = (p.alias || []).filter(r => T(r.a) !== T(f.a)); p.alias.push(f); });
+        tx.set(ref, p); CX.param = p;
+      });
+      if (CX.modo === 'nuevo') { CX.modo = 'ok'; cxModo(); }
+    } catch (e) { filas.forEach(f => { CX.param.alias = (CX.param.alias || []).filter(r => T(r.a) !== T(f.a)); CX.param.alias.push(f); }); cxSt('No se pudo guardar en Firestore (' + (e.code || e.message) + ').', 'err'); }
+  }
+  cxReindexar();
+  await cxConsolidar();
+}
+async function cxDecidir(clave, val) {
+  val = String(val || '').trim();
+  if (!val) return cxSt('Escribe el contratista de carguío.', 'err');
+  CX.decisiones[clave] = val;
+  await cxConsolidar();
+}
+
+function cxCarguioRender() {
+  const r = CX.res, doc = CX.semanas[CX.semId] || {};
+  const prev = new Map((doc.lineas || []).map(l => [l.clave, l.n]));
+  const yaPag = r.filas.filter(f => f.cargYaPagado).length;
+  if (!r.lineasCarguio.length && !yaPag) { cxEl('cx-carg').innerHTML = ''; return; }
+  let h = '<div class="cx-box amb"><h4>Carguío de terceros · una línea por predio, destino y contratista</h4><div class="cx-scroll"><table class="ftab cx-t"><thead><tr><th>N°</th><th>Contratista</th><th>Predio 2</th><th>Destino</th><th>Guías</th><th style="text-align:right">MR</th><th style="text-align:right">$ carguío</th><th style="text-align:right">Neto</th></tr></thead><tbody>';
+  r.lineasCarguio.forEach(g => {
+    const mr = g.filas.reduce((a, f) => a + f.mr, 0), v = g.filas[0].vCarg;
+    h += '<tr><td>' + (prev.has(g.clave) ? prev.get(g.clave) : '<i>nuevo</i>') + '</td><td>' + esc(g.contratista) + '</td><td>' + esc(g.filas[0].predio2) + '</td><td>' + esc(g.filas[0].destino2) + '</td><td title="' + esc(g.filas.map(f => f.guia).join(', ')) + '">' + g.filas.length + '</td><td class="num">' + cxN3(mr) + '</td><td class="num">' + fmtMiles(v) + '</td><td class="num">' + fmtMiles(CONS.r2(mr * v)) + '</td></tr>';
+  });
+  h += '</tbody></table></div>';
+  if (yaPag) h += '<div class="note">' + yaPag + ' guías con carguío ya pagado en otra semana no se vuelven a sumar.</div>';
+  h += '<div class="note">El N° definitivo (GMM y guía ficticios) se asigna al exportar y se repite si vuelves a exportar la misma semana.</div></div>';
+  cxEl('cx-carg').innerHTML = h;
+}
+function cxFiltro(f) { CX.filtro = f; cxGuiasRender(); }
+function cxGuiasRender() {
+  const r = CX.res;
+  const est = f => !f.ok ? 'bloq' : f.registrada ? 'reg' : f.fleteLC ? 'lc' : f.avisos.length ? 'avi' : '';
+  const filtros = [['todo', 'Todas', () => true], ['bloq', 'Por resolver', f => !f.ok], ['avi', 'Con aviso', f => f.ok && f.avisos.length], ['lc', 'La Cabaña', f => f.fleteLC || f.cargLC], ['reg', 'Ya en proforma', f => !!f.registrada]];
+  const fn = (filtros.find(x => x[0] === CX.filtro) || filtros[0])[2];
+  const lst = r.filas.filter(fn).sort((a, b) => (a.ok - b.ok) || a.predio2.localeCompare(b.predio2) || a.fecha.localeCompare(b.fecha));
+  const carg = f => !f.carg ? (f.sinCarguio ? 'sin carguío' : '') : f.si ? 'Si (mismo)' : f.carg + (f.cargSupuesto ? ' *' : '');
+  const estado = f => !f.ok ? 'Falta resolver' : f.registrada ? 'Ya en proforma ' + f.registrada : f.fleteLC ? 'La Cabaña (aparte)' : f.avisos.join('; ');
+  let h = '<div class="cx-box"><h4>Guías de la semana</h4><div class="cx-filt">' +
+    filtros.map(([k, t, ff]) => '<button class="' + (CX.filtro === k ? 'on' : '') + '" onclick="cxFiltro(\'' + k + '\')">' + t + ' (' + r.filas.filter(ff).length + ')</button>').join('') +
+    '</div><div class="cx-scroll" style="max-height:460px;overflow:auto"><table class="ftab cx-t"><thead><tr><th>Guía</th><th>Fecha</th><th>Planta</th><th>Patente</th><th>Predio 2</th><th>Destino</th><th style="text-align:right">MR</th><th>Flete</th><th>Carguío</th><th>Estado</th></tr></thead><tbody>';
+  lst.forEach(f => {
+    h += '<tr class="' + est(f) + '"><td>' + esc(f.guia) + '</td><td>' + esc(f.fecha.slice(8, 10) + '-' + f.fecha.slice(5, 7)) + '</td><td>' + esc(f.fuente) + '</td><td>' + esc(f.patente) + '</td><td>' + esc(f.predio2 || f.predio) + '</td><td>' + esc(f.destino2 || f.destino) + '</td><td class="num">' + cxN3(f.mr) + '</td><td>' + esc(f.flete || f.rawFlete || '') + '</td><td>' + esc(carg(f) || f.rawCarg || '') + '</td><td style="white-space:normal;min-width:180px">' + esc(estado(f)) + '</td></tr>';
+  });
+  h += '</tbody></table></div><div class="note">* carguío asignado por tu decisión para el predio (el supervisor no lo informó).</div></div>';
+  cxEl('cx-guias').innerHTML = h;
+}
+function cxIncluir(g) { CX.incluir.add(String(g)); cxConsolidar(); }
+function cxOtrasRender() {
+  const r = CX.res, { plantas, sup } = cxTodo();
+  const enPlanta = new Set(plantas.map(p => p.guia));
+  const w = CX.semInfo[CX.semId];
+  const sinRecep = [...sup.values()].filter(s => !enPlanta.has(s.guia) && (!s.fecha || (s.fecha >= w.lunes && s.fecha <= w.domingo)));
+  let h = '';
+  if (r.noConsideradas.length) {
+    h += '<div class="cx-box"><h4>Recepciones que no entran (' + r.noConsideradas.length + ')</h4><div class="note" style="margin:0 0 6px">Ningún supervisor las informa y su predio o tramo no está en las tablas. Suelen ser compras o predios de terceros. Si alguna corresponde, pulsa Incluir.</div><div class="cx-scroll" style="max-height:260px;overflow:auto"><table class="ftab cx-t"><thead><tr><th>Guía</th><th>Fecha</th><th>Planta</th><th>Predio</th><th>Destino</th><th style="text-align:right">MR</th><th>Motivo</th><th></th></tr></thead><tbody>' +
+      r.noConsideradas.sort((a, b) => a.predio.localeCompare(b.predio)).map(f => '<tr><td>' + esc(f.guia) + '</td><td>' + esc(f.fecha) + '</td><td>' + esc(f.fuente) + '</td><td>' + esc(f.predio) + '</td><td>' + esc(f.destino) + '</td><td class="num">' + cxN3(f.mr) + '</td><td>' + esc(f.motivo) + '</td><td><button class="ab" onclick="cxIncluir(\'' + esc(f.guia) + '\')">Incluir</button></td></tr>').join('') +
+      '</tbody></table></div></div>';
+  }
+  if (sinRecep.length) {
+    h += '<div class="cx-box"><h4>Guías de supervisores sin recepción de planta (' + sinRecep.length + ')</h4><div class="note" style="margin:0 0 6px">No entran a la Base hasta que llegue la recepción. Revisa si falta cargar un archivo de planta.</div><div class="cx-scroll" style="max-height:220px;overflow:auto"><table class="ftab cx-t"><thead><tr><th>Guía</th><th>Fecha</th><th>Patente</th><th>Flete</th><th>Carguío</th><th>Archivo</th></tr></thead><tbody>' +
+      sinRecep.slice(0, 300).map(s => '<tr><td>' + esc(s.guia) + '</td><td>' + esc(s.fecha) + '</td><td>' + esc(s.patente) + '</td><td>' + esc(s.flete) + '</td><td>' + esc(s.carg) + '</td><td>' + esc(s.archivo) + '</td></tr>').join('') + '</tbody></table></div></div>';
+  }
+  cxEl('cx-otras').innerHTML = h;
+}
+
+/* ── Exportar ── */
+async function cxNumerar() {
+  const r = CX.res, doc = CX.semanas[CX.semId] || {};
+  const prev = new Map((doc.lineas || []).map(l => [l.clave, l.n]));
+  const nuevos = r.lineasCarguio.filter(g => !prev.has(g.clave));
+  let base = 0;
+  if (nuevos.length) {
+    if (CX.modo === 'local') { base = Number(CX.contador) || 0; CX.contador = base + nuevos.length; }
+    else {
+      const ref = db.doc('consolidador/contador');
+      base = await db.runTransaction(async tx => {
+        const s = await tx.get(ref);
+        const u = s.exists ? Number(s.data().ultimo) : Number(CX.param.carguioUltimo || 0);
+        tx.set(ref, { ultimo: u + nuevos.length }, { merge: true });
+        return u;
+      });
+      CX.contador = base + nuevos.length;
+    }
+  }
+  let k = 0;
+  return r.lineasCarguio.map(g => ({ g, n: prev.has(g.clave) ? prev.get(g.clave) : base + (++k) }));
+}
+async function cxExportar(destino) {
+  const r = CX.res;
+  if (!r) return;
+  if (r.problemas.size) {
+    const bloq = r.filas.filter(f => !f.ok).length;
+    const ok = await confirmar('Hay cosas por resolver', '<p style="font-size:.84rem">' + bloq + ' guía(s) están en rojo y <b>no van</b> en la Base. Puedes exportar igual y agregarlas en otra pasada.</p>', 'Exportar sin ellas');
+    if (!ok) return;
+  }
+  if (!r.base.length && !r.lineasCarguio.length) return cxSt('No hay filas para exportar.', 'err');
+  let lineas;
+  try { lineas = await cxNumerar(); }
+  catch (e) { return cxSt('No se pudo asignar el correlativo de carguío: ' + (e.code || e.message), 'err'); }
+  const emp = CX.param.empresa || {};
+  const filas = r.base.concat(lineas.map(x => CONS.filaCarguio(x.g, x.n, emp)));
+  // Guardar la semana (números de carguío, guías incluidas y decisiones) y el último contratista por predio
+  const sem = CX.semInfo[CX.semId];
+  const docSem = {
+    anio: sem.anio, sem: sem.sem, lunes: sem.lunes, domingo: sem.domingo,
+    decisiones: Object.assign({}, (CX.semanas[CX.semId] || {}).decisiones || {}, CX.decisiones),
+    lineas: lineas.map(x => ({ clave: x.g.clave, n: x.n, contratista: x.g.contratista, predio2: x.g.filas[0].predio2, destino2: x.g.filas[0].destino2, mr: CONS.r2(x.g.filas.reduce((a, f) => a + f.mr, 0) * 1000) / 1000, guias: x.g.filas.map(f => f.guia) })),
+    guiasFlete: r.base.map(b => String(b['NºG/D'])),
+    usuario: (auth.currentUser && auth.currentUser.email) || ''
+  };
+  CX.semanas[CX.semId] = docSem;
+  const T = CONS.normTxt;
+  lineas.forEach(x => {
+    const p2 = x.g.filas[0].predio2;
+    CX.param.ultimoCarguio = (CX.param.ultimoCarguio || []).filter(u => T(u.a) !== T(p2));
+    CX.param.ultimoCarguio.push({ a: p2, n: x.g.contratista });
+  });
+  if (CX.modo !== 'local') {
+    try {
+      await db.doc('consolidador_semanas/' + CX.semId).set(Object.assign({}, docSem, { actualizado: FV.serverTimestamp() }));
+      const ref = db.doc('consolidador/param');
+      await db.runTransaction(async tx => {
+        const s = await tx.get(ref);
+        const p = s.exists ? Object.assign(cxClon(CX_SEED), s.data()) : cxClon(CX.param);
+        lineas.forEach(x => { const p2 = x.g.filas[0].predio2; p.ultimoCarguio = (p.ultimoCarguio || []).filter(u => T(u.a) !== T(p2)); p.ultimoCarguio.push({ a: p2, n: x.g.contratista }); });
+        tx.set(ref, p); CX.param = p;
+      });
+    } catch (e) { cxSt('Aviso: no se pudo guardar la semana en Firestore (' + (e.code || e.message) + ').', 'err'); }
+  }
+  cxReindexar();
+  const aoa = [CONS.COLS].concat(filas.map(f => CONS.COLS.map(c => f[c] === undefined ? '' : f[c])));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Base');
+  const nom = 'Base Fletes SEM ' + sem.sem + '.xlsx';
+  cxCarguioRender();
+  if (destino === 'gen') {
+    const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+    verTab('gen');
+    leerArchivo(new File([buf], nom));
+  } else {
+    XLSX.writeFile(wb, nom);
+    cxSt('✓ Descargado ' + nom + ': ' + r.base.length + ' fletes y ' + lineas.length + ' líneas de carguío.', 'ok');
+  }
+}
+function cxExportarLC() {
+  const r = CX.res;
+  if (!r || !r.lc.length) return cxSt('No hay fletes ni carguíos de Transportes La Cabaña esta semana.', 'info');
+  const cab = ['CONCEPTO', 'NºG/D', 'NºGMM', 'Fecha Ing', 'Camión/ Carro', 'EE/PP', 'PREDIO 2', 'DESTINO2', 'MR Recep.', 'Escrito por el supervisor', 'CARGUIO', 'Valor unitario', 'NETO', 'CC LAUDUS'];
+  const aoa = [cab].concat(r.lc.sort((a, b) => a.concepto.localeCompare(b.concepto) || a.f.predio2.localeCompare(b.f.predio2) || a.f.guia.localeCompare(b.f.guia)).map(x => {
+    const f = x.f;
+    return [x.concepto, f.guia, f.gmm, f.fecha, f.patente, f.eepp, f.predio2, f.destino2, f.mr, x.concepto === 'FLETE' ? f.rawFlete : f.rawCarg, f.si ? 'Si' : 'No', x.valor, CONS.r2(x.valor * f.mr), f.ccLaudus];
+  }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'La Cabaña');
+  XLSX.writeFile(wb, 'Transportes La Cabana SEM ' + Number(CX.semId.split('-')[1]) + '.xlsx');
+}
+
+/* ── Editor de tablas ── */
+const CX_TABLAS = {
+  alias: { t: 'Nombres: cómo lo escriben → nombre oficial', cols: [['a', 'Cómo lo escriben'], ['n', 'Nombre oficial (proveedor)']], nota: 'Sirve para fletes y carguíos. Las confirmaciones de la pestaña Semana se guardan aquí.' },
+  patentes: { t: 'Patentes → transportista', cols: [['p', 'Patente'], ['n', 'Transportista']], nota: 'Se usa para proponer el nombre y cuando el supervisor no informa el flete.' },
+  predios: { t: 'Predios de planta → PREDIO 2', cols: [['a', 'Como viene en la planta'], ['n', 'PREDIO 2']] },
+  destinos: { t: 'Destinos de planta → DESTINO2', cols: [['a', 'Como viene en la planta'], ['n', 'DESTINO2']] },
+  tarifas: { t: 'Tarifas por tramo', cols: [['o', 'PREDIO 2'], ['d', 'DESTINO2'], ['m', 'UM'], ['v', 'Valor flete'], ['c', 'Valor carguío']], nota: 'Si hay dos tarifas para el mismo tramo, manda la que coincide con la UM y luego la primera de la lista.' },
+  codigos: { t: 'EE/PP → UM', cols: [['c', 'EE/PP'], ['um', 'UM']] },
+  codLaudus: { t: 'EE/PP → COD LAUDUS', cols: [['c', 'EE/PP'], ['l', 'COD LAUDUS']] },
+  cc: { t: 'Rol predio → CC LAUDUS', cols: [['rol', 'Rol predio'], ['cc', 'CC LAUDUS']] },
+  ultimoCarguio: { t: 'Último contratista de carguío por predio', cols: [['a', 'PREDIO 2'], ['n', 'Contratista']], nota: 'Se actualiza solo al exportar. Se usa como propuesta cuando falta el dato de carguío.' },
+  proveedores: { t: 'Proveedores conocidos', cols: [['_', 'Nombre']], nota: 'Lista de nombres oficiales para las propuestas.' },
+  empresa: { t: 'Datos de la empresa en la Base', cols: [['k', 'Campo'], ['v', 'Valor']] },
+  contador: { t: 'Correlativo de carguío', cols: [['v', 'Último N° usado']], nota: 'La próxima línea de carguío nueva usa este número + 1.' }
+};
+const CX_EMP = [['razon', 'RAZON SOCIAL'], ['rut', 'RUT'], ['dir', 'DIRECCION'], ['comuna', 'COMUNA'], ['tel', 'TELEFONO'], ['giro', 'GIRO'], ['email', 'E-MAIL']];
+function cxTablaSelect() {
+  cxEl('cx-tsel').innerHTML = Object.entries(CX_TABLAS).map(([k, v]) => '<option value="' + k + '">' + esc(v.t) + '</option>').join('');
+  cxEl('cx-tsel').value = CX.tabla;
+}
+function cxFilasTabla(t) {
+  if (t === 'empresa') { CX.param.empresa = CX.param.empresa || {}; return CX_EMP.map(([k, l]) => ({ k: l, v: CX.param.empresa[k] || '', _k: k })); }
+  if (t === 'contador') return [{ v: CX.contador }];
+  if (t === 'proveedores') return (CX.param.proveedores || []).map(v => ({ _: v }));
+  return CX.param[t] = CX.param[t] || [];
+}
+function cxTablaRender() {
+  if (!CX.param) return;
+  const t = CX.tabla = cxEl('cx-tsel').value || CX.tabla, def = CX_TABLAS[t];
+  const q = CONS.normTxt(cxEl('cx-tbus').value);
+  const filas = cxFilasTabla(t);
+  const vis = filas.map((r, i) => [r, i]).filter(([r]) => !q || CONS.normTxt(Object.values(r).join(' ')).includes(q));
+  const fijo = t === 'empresa' || t === 'contador';
+  cxEl('cx-ttab').innerHTML = '<thead><tr>' + def.cols.map(c => '<th>' + esc(c[1]) + '</th>').join('') + (fijo ? '' : '<th></th>') + '</tr></thead><tbody>' +
+    vis.slice(0, 400).map(([r, i]) => '<tr>' + def.cols.map(([c]) => (t === 'empresa' && c === 'k') ? '<td><b>' + esc(r.k) + '</b></td>' :
+      '<td><input value="' + esc(r[c] ?? '') + '" onchange="cxCelda(\'' + t + '\',' + i + ',\'' + c + '\',this.value)"/></td>').join('') +
+      (fijo ? '' : '<td><button class="cx-del" title="Borrar fila" onclick="cxBorrarFila(\'' + t + '\',' + i + ')">✕</button></td>') + '</tr>').join('') + '</tbody>';
+  cxEl('cx-tnota').textContent = (def.nota || '') + ' ' + filas.length + ' filas' + (vis.length > 400 ? ' (se muestran 400, usa Buscar)' : '') + '. Los cambios se guardan con "Guardar cambios".';
+}
+function cxCelda(t, i, c, v) {
+  if (t === 'empresa') { CX.param.empresa[CX_EMP[i][0]] = v; }
+  else if (t === 'contador') { CX.contador = Number(v) || 0; }
+  else if (t === 'proveedores') { CX.param.proveedores[i] = v; }
+  else CX.param[t][i][c] = v;
+  CX.sucio = true;
+}
+function cxBorrarFila(t, i) {
+  if (t === 'proveedores') CX.param.proveedores.splice(i, 1); else CX.param[t].splice(i, 1);
+  CX.sucio = true; cxTablaRender();
+}
+function cxTablaAgregar() {
+  const t = CX.tabla;
+  if (t === 'empresa' || t === 'contador') return;
+  cxEl('cx-tbus').value = '';
+  if (t === 'proveedores') CX.param.proveedores.unshift('');
+  else { const o = {}; CX_TABLAS[t].cols.forEach(([c]) => o[c] = ''); CX.param[t].unshift(o); }
+  CX.sucio = true; cxTablaRender();
+  const inp = cxEl('cx-ttab').querySelector('tbody input'); if (inp) inp.focus();
+}
+
 </script>
 </body>
 </html>
