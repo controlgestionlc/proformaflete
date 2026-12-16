@@ -277,7 +277,7 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
   <div class="ctrl" id="ctrl">
     <div class="cg">
       <label>Semana</label>
-      <select id="semsel" onchange="actualizarHintSemana();analizarCarguios()"><option value="TODAS">Todas las semanas</option></select>
+      <select id="semsel" onchange="cambiarSemana()"><option value="TODAS">Todas las semanas</option></select>
       <div class="sem-hint" id="semhint"></div>
     </div>
     <div class="cg">
@@ -683,6 +683,7 @@ function leerArchivo(file) {
         r._fechaFact = fd ? isoFecha(fd) : '';
       });
       calcularRangosSemana();
+      semTrabajoVal = semanaMasReciente();
 
       status('Validando contra registros guardados…', 'info');
       aplicarFiltroFaenas();
@@ -820,16 +821,17 @@ function renderRecCard() {
 function renderCruce() {
   const el = document.getElementById('cruce');
   if (!rawRows.length) { el.classList.remove('on'); el.innerHTML = ''; return; }
-  const nFaena = rawRows.filter(r => r._faena).length;
+  const base = rawRows.filter(r => enTrabajo(r) && !r._gen);
+  const nFaena = base.filter(r => r._faena).length;
   el.classList.add('on');
   const control = plantaCurada && supGD;
-  const nNoInf = control ? rawRows.filter(r => r._noInformada && r._faena && !r._dupDB && str(r['CONCEPTO']).toUpperCase() !== 'CARGUIO' && !(Number(str(r['N° PROF'])) > 0)).length : 0;
+  const nNoInf = control ? base.filter(r => r._noInformada && r._faena && !r._dupDB && str(r['CONCEPTO']).toUpperCase() !== 'CARGUIO' && !(Number(str(r['N° PROF'])) > 0)).length : 0;
   el.innerHTML = `
-    <div><span class="cl">Recepciones</span><span class="cv">${rawRows.length}</span></div>
+    <div><span class="cl">${semTrabajoVal === 'TODAS' ? 'Recepciones' : 'Semana ' + esc(semTrabajoVal)}</span><span class="cv">${base.length}</span></div>
     <div><span class="cl">${plantaCurada ? 'Marcadas PROFORMA = SI' : 'De faenas propias'}</span><span class="cv ok">${nFaena}</span></div>
     ${control
       ? `<div><span class="cl">Nuevas sin informe de supervisor</span><span class="cv" style="color:${nNoInf ? 'var(--gl)' : 'var(--gd)'}">${nNoInf}</span></div>`
-      : `<div><span class="cl">Excluidas (terceros)</span><span class="cv">${rawRows.length - nFaena}</span></div>`}
+      : `<div><span class="cl">Excluidas (terceros)</span><span class="cv">${base.length - nFaena}</span></div>`}
     <div><span class="cl">Nuevas para proforma</span><span class="cv">${rowsNuevas.length}</span></div>
     ${!supGD && !plantaCurada ? '<div style="flex:1;color:var(--gl);font-weight:600;font-size:.82rem;">⬅ Carga los informes de supervisores (apartado 2) para identificar las faenas propias.</div>' : ''}`;
   document.getElementById('card-sup').classList.toggle('falta', !supGD && !plantaCurada);
@@ -854,7 +856,7 @@ function aplicarFiltroFaenas() {
 async function recalcularFaenas() {
   aplicarFiltroFaenas();
   renderSupFaltantes();
-  rowsNuevas = rawRows.filter(r => r._faena && !r._dupDB && !r._dupArchivo);
+  rowsNuevas = calcNuevas();
   renderPanelDuplicados();
   pfs = []; pfActual = null;
   document.getElementById('pfsec').classList.remove('on');
@@ -933,14 +935,46 @@ function descargarSupFaltantes() {
 }
 
 function mensajeCarga() {
-  const nFaena = rawRows.filter(r => r._faena).length;
+  const nFaena = rawRows.filter(r => r._faena && enTrabajo(r)).length;
+  const sem = semTrabajoVal === 'TODAS' ? 'del archivo' : 'de la semana ' + semTrabajoVal;
   if (!supGD && !plantaCurada && !nFaena) {
     status('Base de planta leída (' + rawRows.length + ' registros). Carga el informe de supervisores para identificar los fletes de faenas propias.', 'info');
     return;
   }
   if (!nFaena) { status('Ninguna recepción de la base coincide con las guías del informe de supervisores.', 'err'); return; }
-  if (rowsNuevas.length) status('✓ ' + nFaena + ' registro(s) de faenas propias, ' + rowsNuevas.length + ' nuevo(s) listos para generar.', 'ok');
-  else status('Todos los registros de faenas propias de este archivo ya están guardados en proformas existentes.', 'err');
+  if (rowsNuevas.length) status('✓ ' + nFaena + ' registro(s) ' + sem + ', ' + rowsNuevas.length + ' nuevo(s) listos para generar.', 'ok');
+  else status('Todos los registros ' + sem + ' ya están guardados en proformas existentes. Elige otra semana si corresponde.', 'err');
+}
+
+/* ═══════════════ SEMANA DE TRABAJO ═══════════════
+   Solo se procesa (y se consulta en Firebase) la semana elegida. Las líneas de carguío de la
+   semana anterior o siguiente también se consideran, porque pueden corresponder a esta semana. */
+let semTrabajoVal = 'TODAS';
+function semanasDelArchivo() {
+  const ord = n => semanaRangos[n] ? semanaRangos[n].desde.getTime() : n;
+  return [...new Set(rawRows.filter(r => !r._gen).map(r => Number(r['SEMANA'])).filter(n => n > 0))].sort((a, b) => ord(a) - ord(b));
+}
+function semanaMasReciente() { const s = semanasDelArchivo(); return s.length ? String(s[s.length - 1]) : 'TODAS'; }
+function enTrabajo(r) {
+  if (semTrabajoVal === 'TODAS' || r._gen) return true;
+  const s = Number(r['SEMANA']), W = Number(semTrabajoVal);
+  if (s === W) return true;
+  return str(r['CONCEPTO']).toUpperCase() === 'CARGUIO' && Math.abs(s - W) <= 1;
+}
+function calcNuevas() { return rawRows.filter(r => r._faena && enTrabajo(r) && !r._dupDB && !r._dupArchivo); }
+
+async function cambiarSemana() {
+  semTrabajoVal = document.getElementById('semsel').value;
+  actualizarHintSemana();
+  if (!rawRows.length) return;
+  pfs = []; pfActual = null;
+  document.getElementById('pfsec').classList.remove('on');
+  document.getElementById('cards').classList.remove('on');
+  status('Consultando la semana ' + semTrabajoVal + '…', 'info');
+  try { await marcarDuplicados(); }
+  catch (e) { status('Error al consultar la base: ' + e.message, 'err'); return; }
+  poblarControles(); renderCruce(); mensajeCarga(); detectarFacturasExcel();
+  analizarCarguios();
 }
 
 // Clave única por registro: identifica la guía para impedir duplicados
@@ -963,32 +997,44 @@ function hashClave(s) {
 }
 
 // Busca claves en la colección registros → Map(clave → {folio,...})
+// Caché de la sesión: cada clave se consulta a Firestore una sola vez (ahorra lecturas de la cuota diaria)
+const registroCache = new Map(); // clave → datos del registro | null (no existe)
 async function buscarRegistros(keys) {
   const uniq = [...new Set(keys)];
-  const res = new Map();
+  const faltan = uniq.filter(k => !registroCache.has(k));
   const chunks = [];
-  for (let i = 0; i < uniq.length; i += 30) chunks.push(uniq.slice(i, i + 30));
-  const snaps = await Promise.all(chunks.map(c => db.collection('registros').where(DOC_ID, 'in', c).get()));
-  snaps.forEach(s => s.forEach(d => res.set(d.id, d.data())));
+  for (let i = 0; i < faltan.length; i += 30) chunks.push(faltan.slice(i, i + 30));
+  for (let i = 0; i < chunks.length; i += 10) {
+    const snaps = await Promise.all(chunks.slice(i, i + 10).map(c => db.collection('registros').where(DOC_ID, 'in', c).get()));
+    snaps.forEach(s => s.forEach(d => registroCache.set(d.id, d.data())));
+    chunks.slice(i, i + 10).flat().forEach(k => { if (!registroCache.has(k)) registroCache.set(k, null); });
+  }
+  const res = new Map();
+  uniq.forEach(k => { const v = registroCache.get(k); if (v) res.set(k, v); });
   return res;
 }
 
 async function marcarDuplicados() {
-  const existentes = await buscarRegistros(rawRows.map(r => r._key));
+  // Filas con N° PROF de una proforma que ya está en el historial: guardadas, sin consultar la base
+  const folHist = new Set(historial.map(p => p.folio));
+  const porFolio = r => { const n = Number(str(r['N° PROF'])); return n > 0 && folHist.has(n) ? n : null; };
+  const existentes = await buscarRegistros(rawRows.filter(r => enTrabajo(r) && !porFolio(r)).map(r => r._key));
   const vistos = new Set();
   rawRows.forEach(r => {
-    const ex = existentes.get(r._key);
+    if (!enTrabajo(r)) { r._dupDB = null; r._dupArchivo = false; return; }
+    const f = porFolio(r);
+    const ex = f ? { folio: f } : existentes.get(r._key);
     r._dupDB = ex ? ex.folio : null;
     r._dupArchivo = !ex && vistos.has(r._key);
     vistos.add(r._key);
   });
-  rowsNuevas = rawRows.filter(r => r._faena && !r._dupDB && !r._dupArchivo);
+  rowsNuevas = calcNuevas();
   renderPanelDuplicados();
 }
 
 function renderPanelDuplicados() {
-  const dupDB = rawRows.filter(r => r._faena && r._dupDB);
-  const dupArch = rawRows.filter(r => r._faena && r._dupArchivo);
+  const dupDB = rawRows.filter(r => r._faena && enTrabajo(r) && r._dupDB);
+  const dupArch = rawRows.filter(r => r._faena && enTrabajo(r) && r._dupArchivo);
   const p = document.getElementById('dup-panel');
   if (!dupDB.length && !dupArch.length) {
     p.innerHTML = `<div class="dup-box okb"><h4>✓ Sin duplicados</h4>Ningún registro del archivo existe en proformas guardadas.</div>`;
@@ -1066,10 +1112,10 @@ function actualizarHintSemana() {
 }
 
 function poblarControles() {
-  const semanas = [...new Set(rowsNuevas.map(r => Number(r['SEMANA'])).filter(n => !isNaN(n) && n > 0))].sort((a, b) => a - b);
+  const semanas = semanasDelArchivo();
   const semSel = document.getElementById('semsel');
-  const semPrev = semSel.value;
-  semSel.innerHTML = '<option value="TODAS">Todas las semanas</option>';
+  const semPrev = semTrabajoVal;
+  semSel.innerHTML = '<option value="TODAS">Todas las semanas (consulta todo el archivo)</option>';
   semanas.forEach(s => {
     const rango = fmtRango(s);
     const opt = document.createElement('option');
@@ -1079,7 +1125,7 @@ function poblarControles() {
   });
   if ([...semSel.options].some(o => o.value === semPrev)) semSel.value = semPrev;
   actualizarHintSemana();
-  document.getElementById('ctrl').classList.toggle('on', rowsNuevas.length > 0);
+  document.getElementById('ctrl').classList.toggle('on', rawRows.length > 0);
   actualizarHintMensual();
 }
 
@@ -1346,7 +1392,18 @@ async function pedirGuardar() {
   const btn = document.getElementById('btn-save');
   btn.disabled = true; btn.textContent = 'Guardando…';
   try { await guardarProformas(sel); }
-  catch (e) { status('Error al guardar: ' + e.message, 'err'); actualizarBtnGuardar(); }
+  catch (e) {
+    const permiso = e.code === 'permission-denied' || /permission/i.test(e.message);
+    if (e.code === 'resource-exhausted' || /quota|exhausted/i.test(e.message)) {
+      const m = 'Firebase alcanzó el límite diario gratuito de lecturas/escrituras. Se libera a las 05:00 (hora de Chile) o activando el plan Blaze. No se guardó nada.';
+      status(m, 'err'); alert(m); actualizarBtnGuardar(); return;
+    }
+    const msg = 'Error al guardar: ' + e.message + (e.code ? ' [' + e.code + ']' : '') +
+      (permiso ? '\n\nFirestore rechazó la escritura: revisa que estén publicadas las reglas de firestore.rules y que tu usuario haya iniciado sesión.' : '');
+    status(msg, 'err');
+    alert(msg);
+    actualizarBtnGuardar();
+  }
 }
 
 async function guardarProformas(sel) {
@@ -1407,6 +1464,7 @@ async function guardarProformas(sel) {
       const b = db.batch();
       ops.slice(i, i + 450).forEach(([k, v]) => b.set(db.doc('registros/' + k), v));
       await b.commit();
+      ops.slice(i, i + 450).forEach(([k, v]) => registroCache.set(k, { folio: v.folio }));
     }
   } catch (e) {
     status('⚠ Proformas guardadas, pero falló el índice anti-duplicados: ' + e.message + '. Elimina y vuelve a guardar esas proformas.', 'err');
@@ -1419,11 +1477,14 @@ async function guardarProformas(sel) {
     detalleCache[p.num] = { lineas: p.lineas, guiasDetalle: p.guiasDetalle, rowKeys: p.rowKeys, guias: p.guias };
   });
   folioUltimo = Math.max(folioUltimo ?? 0, ...asign);
-  rowsNuevas = rawRows.filter(r => r._faena && !r._dupDB && !r._dupArchivo);
+  rowsNuevas = calcNuevas();
   renumerarProvisionales();
   mostrar();
   document.getElementById('btn-xls').classList.remove('hidden');
-  await cargarHistorial();
+  // Historial local (sin volver a leer toda la colección)
+  sel.forEach((p, i) => { const d = resumenDoc(p, asign[i], usuario()); delete d.creadoEn; historial.push(d); });
+  historial.sort((a, b) => b.folio - a.folio);
+  poblarFiltrosHistorial(); renderHistorial(); actualizarBadge();
   status('✓ ' + sel.length + ' proforma(s) guardada(s): folios ' + resumirFolios(asign) + '.', 'ok');
 }
 
@@ -1658,7 +1719,7 @@ async function crearCarguios(btn) {
   });
   cargCreados = cargCreados.concat(cargPropuestas);
   cargPropuestas = [];
-  rowsNuevas = rawRows.filter(r => r._faena && !r._dupDB && !r._dupArchivo);
+  rowsNuevas = calcNuevas();
   pfs = []; document.getElementById('pfsec').classList.remove('on'); document.getElementById('cards').classList.remove('on');
   poblarControles(); renderCruce();
   await analizarCarguios();
@@ -1865,7 +1926,7 @@ function limpiarDatos() {
   document.getElementById('dup-panel').innerHTML = '';
   document.getElementById('fact-panel').innerHTML = '';
   document.getElementById('sup-panel').innerHTML = ''; supFaltantes = [];
-  colFact = colFechaFact = null; factPropuestas = []; plantaCurada = false;
+  colFact = colFechaFact = null; factPropuestas = []; plantaCurada = false; semTrabajoVal = 'TODAS';
   archivoBuffer = null; carguiosInfo = null; cargPropuestas = []; cargCreados = [];
   document.getElementById('carg-panel').innerHTML = '';
   document.getElementById('ctrl').classList.remove('on');
@@ -2017,8 +2078,10 @@ async function eliminarProforma(folio) {
       }
     });
     delete detalleCache[folio];
+    keys.forEach(k => registroCache.set(k, null));
     await cargarConfig();
-    await cargarHistorial();
+    historial = historial.filter(x => x.folio !== folio);
+    poblarFiltrosHistorial(); renderHistorial(); actualizarBadge();
     if (rawRows.length) {
       await marcarDuplicados();
       pfs = pfs.filter(x => x.guardada && x.num !== folio || !x.guardada);
