@@ -53,6 +53,8 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
 /* DROP */
 .drop{background:var(--wh);border:2.5px dashed var(--bo);border-radius:12px;padding:28px;text-align:center;cursor:pointer;position:relative;transition:border-color .2s,background .2s;}
 .drop.over{border-color:var(--ga);background:var(--gp);}
+.drop.falta{border-color:var(--ga);background:var(--gp);animation:pulso 1.6s ease-in-out infinite;}
+@keyframes pulso{0%,100%{box-shadow:0 0 0 0 rgba(234,140,42,.45);}50%{box-shadow:0 0 0 8px rgba(234,140,42,0);}}
 .drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
 .up-ico{width:46px;height:46px;background:var(--gp);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 10px;color:var(--gl);}
 .drop h2{font-family:'Barlow Condensed',sans-serif;font-size:1.2rem;font-weight:700;color:var(--gd);margin-bottom:4px;}
@@ -60,11 +62,33 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
 .drop .lbl{display:inline-block;margin-top:12px;padding:7px 22px;background:var(--gm);color:#fff;border-radius:6px;font-size:.82rem;font-weight:600;pointer-events:none;}
 #fname{margin-top:8px;font-size:.8rem;color:var(--gl);font-weight:600;}
 
-.sup-bar{margin-top:10px;background:var(--wh);border:1px solid var(--bo);border-left:5px solid var(--bo);border-radius:8px;padding:10px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
-.sup-bar.ok{border-left-color:var(--ok);}
-.sup-ico{font-size:1.3rem;}
-.sup-txt{flex:1;min-width:200px;font-size:.8rem;color:var(--mu);display:flex;flex-direction:column;gap:2px;}
-.sup-txt b{color:var(--gd);font-size:.85rem;}
+.carga-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.ccard{background:var(--wh);border:1px solid var(--bo);border-top:4px solid var(--bo);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0;}
+.ccard.ok{border-top-color:var(--ok);}
+.ccard.falta{border-top-color:var(--ga);animation:pulso 1.6s ease-in-out infinite;}
+.ccard-hdr{display:flex;gap:10px;align-items:flex-start;}
+.ccard-hdr h3{font-family:'Barlow Condensed',sans-serif;font-size:1.1rem;text-transform:uppercase;color:var(--gd);letter-spacing:.3px;}
+.ccard-hdr p{font-size:.75rem;color:var(--mu);margin-top:1px;}
+.paso{width:28px;height:28px;border-radius:50%;background:var(--gm);color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-weight:700;flex-shrink:0;}
+.ccard.ok .paso{background:var(--ok);}
+.ccard .drop{padding:16px;border-width:2px;}
+.ccard .drop h2{font-size:.95rem;}
+.ccard .drop .up-ico{width:36px;height:36px;margin-bottom:6px;}
+.ccard .drop .lbl{margin-top:8px;padding:5px 16px;font-size:.76rem;}
+.cinfo{font-size:.8rem;display:flex;flex-direction:column;gap:5px;}
+.cvacio{color:var(--mu);font-style:italic;}
+.citem{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--bo);border-radius:6px;padding:6px 9px;}
+.citem .cn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;}
+.citem .cc{font-size:.72rem;color:var(--mu);white-space:nowrap;}
+.citem button{background:none;border:none;color:var(--red);cursor:pointer;font-weight:700;font-size:.85rem;padding:0 2px;}
+.ctot{font-size:.74rem;color:var(--mu);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.ctot a{color:var(--red);cursor:pointer;font-weight:600;}
+.cruce{display:none;margin-top:12px;background:var(--wh);border:1px solid var(--bo);border-radius:10px;padding:10px 16px;gap:22px;flex-wrap:wrap;align-items:center;}
+.cruce.on{display:flex;}
+.cruce div{display:flex;flex-direction:column;}
+.cruce .cl{font-size:.64rem;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;}
+.cruce .cv{font-family:'Barlow Condensed',sans-serif;font-size:1.25rem;font-weight:700;color:var(--gd);}
+.cruce .cv.ok{color:var(--ok);}
 .status{display:none;margin-top:10px;padding:9px 14px;border-radius:7px;font-size:.83rem;font-weight:500;}
 .status.info{background:#e8e8e8;color:#333;display:block;}
 .status.ok{background:var(--gp);color:var(--gd);display:block;}
@@ -164,6 +188,7 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
 @media (max-width:760px){
   .cards.on{grid-template-columns:repeat(2,1fr);}
   .action-row{grid-template-columns:1fr;}
+  .carga-grid{grid-template-columns:1fr;}
   .tabs{margin-left:0;}
   header{padding:8px 14px;}
 }
@@ -207,27 +232,35 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
 <main>
 <!-- ─── TAB GENERAR ─── -->
 <section id="sec-gen">
-  <div class="drop" id="dz">
-    <input type="file" id="fi" accept=".xlsx,.xls"/>
-    <div class="up-ico">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+  <div class="carga-grid">
+    <!-- Apartado 1: recepciones de planta -->
+    <div class="ccard" id="card-rec">
+      <div class="ccard-hdr"><span class="paso">1</span><div><h3>Recepciones de planta</h3><p>Base de fletes con todas las recepciones (formato de informe de guías).</p></div></div>
+      <div class="drop" id="dz">
+        <input type="file" id="fi" accept=".xlsx,.xls"/>
+        <div class="up-ico">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <h2>Arrastra o selecciona el archivo</h2>
+        <span class="lbl">Seleccionar .xlsx</span>
+      </div>
+      <div class="cinfo" id="rec-info"><span class="cvacio">Sin archivo cargado.</span></div>
     </div>
-    <h2>Cargar Base de Fletes</h2>
-    <p>Arrastra tu archivo Excel o haz clic para seleccionarlo. Los registros ya guardados se detectan y se excluyen.</p>
-    <span class="lbl">Seleccionar archivo .xlsx</span>
-    <div id="fname"></div>
-  </div>
-  <div class="sup-bar" id="sup-bar">
-    <span class="sup-ico">👷</span>
-    <div class="sup-txt">
-      <b>Informe de supervisores</b>
-      <span id="sup-info">Sin cargar. Solo se consideran las recepciones cuyas guías aparezcan en este informe.</span>
+    <!-- Apartado 2: informes de supervisores -->
+    <div class="ccard" id="card-sup">
+      <div class="ccard-hdr"><span class="paso">2</span><div><h3>Informes de supervisores</h3><p>Guías de las faenas propias. Puedes cargar varios archivos.</p></div></div>
+      <div class="drop" id="dz-sup">
+        <input type="file" id="sup-fi" accept=".xlsx,.xls,.csv" multiple/>
+        <div class="up-ico">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <h2>Arrastra o selecciona los informes</h2>
+        <span class="lbl">Seleccionar archivo(s)</span>
+      </div>
+      <div class="cinfo" id="sup-info"><span class="cvacio">Sin informes cargados.</span></div>
     </div>
-    <label class="tbtn" style="cursor:pointer;">Cargar archivo(s)
-      <input type="file" id="sup-fi" accept=".xlsx,.xls,.csv" multiple style="display:none"/>
-    </label>
-    <button class="tbtn tbtn-danger hidden" id="sup-clear" onclick="quitarSupervisores()">✕ Quitar</button>
   </div>
+  <div class="cruce" id="cruce"></div>
   <div class="status" id="st"></div>
   <div id="sup-panel"></div>
   <div id="dup-panel"></div>
@@ -464,7 +497,8 @@ let rawRows = [];        // todas las filas válidas del Excel
 let rowsNuevas = [];     // filas no registradas previamente
 let originalAoa = [], originalHdrIdx = 0, originalHdrs = [], nombreArchivo = '';
 let semanaRangos = {};
-let supGD = null, supGMM = null, supArchivos = []; // guías informadas por supervisores
+let supGD = null, supGMM = null;   // guías informadas por supervisores (unión de todos los informes)
+let supInformes = [];              // [{id, name, filas:[{gd,gmm,...}], nGD, nGMM}]
 let supFilas = [];   // detalle de cada fila del informe (para avisar las no encontradas)
 let supFaltantes = [];
 let plantaCurada = false; // el Excel de planta ya traía la columna PROFORMA
@@ -579,7 +613,6 @@ fi.addEventListener('change', e => { if (e.target.files[0]) leerArchivo(e.target
 
 function leerArchivo(file) {
   status('Leyendo archivo…', 'info');
-  document.getElementById('fname').textContent = file.name;
   nombreArchivo = file.name;
   const r = new FileReader();
   r.onload = async e => {
@@ -637,6 +670,8 @@ function leerArchivo(file) {
       document.getElementById('btn-xls').classList.add('hidden');
       document.getElementById('toolbar').classList.remove('hidden');
       poblarControles();
+      renderRecCard();
+      renderCruce();
       mensajeCarga();
     } catch (err) { status('Error: ' + err.message, 'err'); }
   };
@@ -648,20 +683,22 @@ function leerArchivo(file) {
 // Las demás (proveedores con madera puesta en planta) se excluyen sin aviso.
 function normNum(v) { return str(v).replace(/\.0+$/, '').replace(/\D/g, '').replace(/^0+/, ''); }
 
-document.getElementById('sup-fi').addEventListener('change', e => {
-  const files = [...e.target.files];
-  e.target.value = '';
-  if (files.length) leerSupervisores(files);
-});
+const dzSup = document.getElementById('dz-sup'), supFi = document.getElementById('sup-fi');
+dzSup.addEventListener('dragover', e => { e.preventDefault(); dzSup.classList.add('over'); });
+dzSup.addEventListener('dragleave', () => dzSup.classList.remove('over'));
+dzSup.addEventListener('drop', e => { e.preventDefault(); dzSup.classList.remove('over'); if (e.dataTransfer.files.length) leerSupervisores([...e.dataTransfer.files]); });
+supFi.addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) leerSupervisores(f); });
 
+let _supId = 0;
 async function leerSupervisores(files) {
   status('Leyendo informe(s) de supervisores…', 'info');
-  const gd = new Set(supGD || []), gmm = new Set(supGMM || []);
-  const errores = [];
+  const errores = [], posiblesBases = [], repetidos = [];
   for (const f of files) {
+    if (supInformes.some(x => x.name === f.name)) { repetidos.push(f.name); continue; }
     try {
       const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
-      let antes = gd.size + gmm.size, hallado = false;
+      const filas = [];
+      let hallado = false, esBase = false;
       wb.SheetNames.forEach(sn => {
         const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '', raw: false });
         // Fila de encabezado: la primera (hasta la 15) con una columna de guía o GMM
@@ -674,6 +711,7 @@ async function leerSupervisores(files) {
         if (hi < 0) return;
         hallado = true;
         const hdr = aoa[hi].map(c => String(c).trim());
+        if (hdr.includes('MR Recep.') && hdr.some(h => h.toUpperCase() === 'PROVEEDOR') && hdr.some(h => /VALOR FLETE/i.test(h))) { esBase = true; return; }
         const cGD = hdr.map((h, j) => esGD(h) && !esGMM(h) ? j : -1).filter(j => j >= 0);
         const cGMM = hdr.map((h, j) => esGMM(h) ? j : -1).filter(j => j >= 0);
         const col = re => hdr.findIndex(h => re.test(h));
@@ -683,38 +721,88 @@ async function leerSupervisores(files) {
           const row = aoa[i];
           const gds = cGD.map(j => normNum(row[j])).filter(Boolean);
           const gmms = cGMM.map(j => normNum(row[j])).filter(Boolean);
-          gds.forEach(n => gd.add(n)); gmms.forEach(n => gmm.add(n));
-          if (gds.length || gmms.length) supFilas.push({
-            gd: gds[0] || '', gmm: gmms[0] || '', archivo: f.name, hoja: sn,
+          if (gds.length || gmms.length) filas.push({
+            gd: gds[0] || '', gmm: gmms[0] || '', gds, gmms, archivo: f.name, hoja: sn,
             fecha: val(row, cFecha), camion: val(row, cCam), prov: val(row, cProv), faena: val(row, cFaena)
           });
         }
       });
-      if (!hallado) throw new Error('no se encontró una columna de guía (G/D, Guía) ni GMM');
-      supArchivos.push(f.name + ' (' + (gd.size + gmm.size - antes) + ')');
+      if (esBase) { posiblesBases.push(f.name); continue; }
+      if (!hallado || !filas.length) throw new Error('no se encontró una columna de guía (G/D, Guía) ni GMM con datos');
+      supInformes.push({
+        id: ++_supId, name: f.name, filas,
+        nGD: new Set(filas.flatMap(x => x.gds)).size, nGMM: new Set(filas.flatMap(x => x.gmms)).size
+      });
     } catch (err) { errores.push(f.name + ': ' + err.message); }
   }
-  supGD = gd; supGMM = gmm;
-  actualizarSupBar();
-  if (errores.length) status('⚠ ' + errores.join(' · '), 'err');
-  if (rawRows.length) await recalcularFaenas();
-  else if (!errores.length) status('✓ Informe de supervisores cargado. Ahora carga la base de planta.', 'ok');
+  await trasCambioSupervisores();
+  const avisos = [];
+  if (posiblesBases.length) avisos.push('"' + posiblesBases.join('", "') + '" parece ser la base de recepciones: súbelo en el apartado 1');
+  if (repetidos.length) avisos.push('ya estaba cargado: ' + repetidos.join(', '));
+  if (errores.length) avisos.push(errores.join(' · '));
+  if (avisos.length) status('⚠ ' + avisos.join(' · '), 'err');
 }
 
+function quitarInforme(id) {
+  supInformes = supInformes.filter(x => x.id !== id);
+  trasCambioSupervisores();
+}
 function quitarSupervisores() {
-  supGD = supGMM = null; supArchivos = []; supFilas = []; supFaltantes = [];
-  document.getElementById('sup-panel').innerHTML = '';
-  actualizarSupBar();
-  if (rawRows.length) recalcularFaenas();
+  supInformes = [];
+  trasCambioSupervisores();
 }
 
-function actualizarSupBar() {
-  const ok = supGD && (supGD.size || supGMM.size);
-  document.getElementById('sup-bar').classList.toggle('ok', !!ok);
-  document.getElementById('sup-clear').classList.toggle('hidden', !supArchivos.length);
-  document.getElementById('sup-info').textContent = ok
-    ? (supGD.size + ' guía(s)' + (supGMM.size ? ' y ' + supGMM.size + ' GMM' : '') + ' informadas · ' + supArchivos.join(', '))
-    : 'Sin cargar. Solo se consideran las recepciones cuyas guías aparezcan en este informe.';
+async function trasCambioSupervisores() {
+  if (supInformes.length) {
+    supGD = new Set(); supGMM = new Set();
+    supInformes.forEach(inf => inf.filas.forEach(f => { f.gds.forEach(n => supGD.add(n)); f.gmms.forEach(n => supGMM.add(n)); }));
+  } else { supGD = supGMM = null; }
+  supFilas = supInformes.flatMap(x => x.filas);
+  renderSupCard();
+  if (rawRows.length) await recalcularFaenas();
+  else {
+    document.getElementById('sup-panel').innerHTML = '';
+    renderCruce();
+    if (supInformes.length) status('✓ Informes cargados. Falta cargar las recepciones de planta (apartado 1).', 'info');
+    else status('', 'info');
+  }
+}
+
+function renderSupCard() {
+  const card = document.getElementById('card-sup'), info = document.getElementById('sup-info');
+  card.classList.toggle('ok', supInformes.length > 0);
+  if (!supInformes.length) { info.innerHTML = '<span class="cvacio">Sin informes cargados.</span>'; return; }
+  info.innerHTML = supInformes.map(x => `<div class="citem" title="${esc(x.name)}">
+      <span>📄</span><span class="cn">${esc(x.name)}</span>
+      <span class="cc">${x.nGD} guía(s)${x.nGMM ? ' · ' + x.nGMM + ' GMM' : ''}</span>
+      <button onclick="quitarInforme(${x.id})" title="Quitar este informe">✕</button></div>`).join('') +
+    `<div class="ctot"><span>Total: <b>${supGD.size}</b> guía(s)${supGMM.size ? ' y <b>' + supGMM.size + '</b> GMM' : ''} de ${supInformes.length} informe(s)</span><a onclick="quitarSupervisores()">Quitar todos</a></div>`;
+}
+
+function renderRecCard() {
+  const card = document.getElementById('card-rec'), info = document.getElementById('rec-info');
+  card.classList.toggle('ok', rawRows.length > 0);
+  if (!rawRows.length) { info.innerHTML = '<span class="cvacio">Sin archivo cargado.</span>'; return; }
+  const sems = [...new Set(rawRows.map(r => Number(r['SEMANA'])).filter(n => n > 0))].sort((a, b) => a - b);
+  info.innerHTML = `<div class="citem" title="${esc(nombreArchivo)}"><span>📊</span><span class="cn">${esc(nombreArchivo)}</span>
+      <span class="cc">${rawRows.length} recepción(es)</span><button onclick="limpiarDatos()" title="Quitar archivo">✕</button></div>
+    <div class="ctot"><span>${sems.length ? 'Semana(s) ' + esc(resumirSemanas(sems)) : ''}</span>${plantaCurada ? '<span>Marcado con columna PROFORMA</span>' : ''}</div>`;
+}
+
+// Resumen del cruce entre recepciones e informes
+function renderCruce() {
+  const el = document.getElementById('cruce');
+  if (!rawRows.length) { el.classList.remove('on'); el.innerHTML = ''; return; }
+  const nFaena = rawRows.filter(r => r._faena).length;
+  el.classList.add('on');
+  el.innerHTML = `
+    <div><span class="cl">Recepciones</span><span class="cv">${rawRows.length}</span></div>
+    <div><span class="cl">De faenas propias</span><span class="cv ok">${nFaena}</span></div>
+    <div><span class="cl">Excluidas (terceros)</span><span class="cv">${rawRows.length - nFaena}</span></div>
+    <div><span class="cl">Nuevas para proforma</span><span class="cv">${rowsNuevas.length}</span></div>
+    ${!supGD && !plantaCurada ? '<div style="flex:1;color:var(--gl);font-weight:600;font-size:.82rem;">⬅ Carga los informes de supervisores (apartado 2) para identificar las faenas propias.</div>' : ''}`;
+  document.getElementById('card-sup').classList.toggle('falta', !supGD && !plantaCurada);
+  document.getElementById('card-rec').classList.remove('falta');
 }
 
 // Marca r._faena en cada fila de la base de planta
@@ -736,6 +824,7 @@ async function recalcularFaenas() {
   document.getElementById('pfsec').classList.remove('on');
   document.getElementById('cards').classList.remove('on');
   poblarControles();
+  renderCruce();
   mensajeCarga();
 }
 
@@ -1373,7 +1462,7 @@ function descargarExcelFolios() {
 function limpiarDatos() {
   rawRows = []; rowsNuevas = []; pfs = []; pfActual = null;
   originalAoa = []; originalHdrIdx = 0; originalHdrs = []; semanaRangos = {}; nombreArchivo = '';
-  document.getElementById('fname').textContent = '';
+  renderRecCard(); renderCruce();
   document.getElementById('fi').value = '';
   document.getElementById('st').className = 'status';
   document.getElementById('dup-panel').innerHTML = '';
@@ -2205,7 +2294,7 @@ function fmtMiles(n) { if (!n && n !== 0) return '—'; return Math.round(n).toL
 function fmtD2(n) { if (n === undefined || n === null) return '—'; return Number(n).toLocaleString('es-CL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 function fmtSD(n) { if (!n && n !== 0) return '—'; return Math.round(n).toLocaleString('es-CL'); }
 function fmtFecha(d) { return String(d.getDate()).padStart(2, '0') + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + d.getFullYear(); }
-function status(msg, tipo) { ['st', 'st-h'].forEach(id => { const el = document.getElementById(id); if (el) { el.className = 'status ' + tipo; el.textContent = msg; } }); }
+function status(msg, tipo) { ['st', 'st-h'].forEach(id => { const el = document.getElementById(id); if (el) { el.className = msg ? 'status ' + tipo : 'status'; el.textContent = msg; } }); }
 </script>
 </body>
 </html>
