@@ -625,7 +625,11 @@ function leerArchivo(file) {
     try {
       const wb = XLSX.read(e.target.result, { type: 'array', cellDates: true });
       // En el informe mensual la base está en la hoja "Base"; si no existe, se usa la primera hoja
-      const hojaBase = wb.SheetNames.find(n => n.trim().toUpperCase() === 'BASE') || wb.SheetNames[0];
+      // Si no hay hoja "Base", se usa la primera hoja con encabezado de guías (GMM / N° PROF)
+      const tieneEnc = n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '', raw: false, range: 0 })
+        .slice(0, 10).some(r => r.some(c => /GMM/i.test(String(c)) || String(c).trim() === 'N° PROF'));
+      const hojaBase = wb.SheetNames.find(n => n.trim().toUpperCase() === 'BASE')
+        || wb.SheetNames.find(n => !/^CARGU?IOS?$/i.test(n.trim()) && tieneEnc(n)) || wb.SheetNames[0];
       const ws = wb.Sheets[hojaBase];
       archivoBuffer = e.target.result; archivoHoja = hojaBase;
       leerHojaCarguios(wb);
@@ -639,7 +643,7 @@ function leerArchivo(file) {
       archivoInicioFila = XLSX.utils.decode_range(ws['!ref'] || 'A1').s.r; // fila Excel (0-based) del aoa[0]
       const esArauco = aoa.slice(0, 5).some(r => r.some(c => /NUM_GUIA|FCH_RECEPCION|NOMBRE_SERIE_C/.test(String(c))));
       if (esArauco) throw new Error('"' + file.name + '" es el detalle crudo de Arauco. Primero pásalo al Formato Informe Guías (con transportista y tarifas) y carga ese archivo.');
-      if (hdrIdx < 0) throw new Error('No se encontró encabezado válido.');
+      if (hdrIdx < 0) throw new Error('No se encontró el encabezado de la base (columnas NºGMM, NºG/D…) en la hoja "' + hojaBase + '". Hojas del archivo: ' + wb.SheetNames.join(', ') + '.');
 
       const hdrs = aoa[hdrIdx].map(h => String(h).trim());
       // Columnas mínimas del formato (las agrega el usuario al armar el archivo)
@@ -1454,9 +1458,7 @@ async function analizarCarguios() {
   // Fuentes ya consolidadas en proformas guardadas
   const ya = await buscarRegistros(candidatos.map(cKeyDe));
   // Cargador + semana que ya tienen líneas de carguío hechas a mano en el Excel
-  const manuales = new Set(rawRows.filter(r => !r._gen && str(r['CONCEPTO']).toUpperCase() === 'CARGUIO')
-    .map(r => str(r['PROVEEDOR']).toUpperCase() + '|' + str(r['SEMANA'])));
-  const grupos = {}, sinCargador = [], sinValor = [], omitManual = new Set();
+  const grupos = {}, sinCargador = [], sinValor = [];
   let propios = 0;
   const enSesion = new Set(cargCreados.flatMap(g => g.fila._cKeys)); // ya consolidadas en esta carga
   candidatos.forEach(r => {
@@ -1466,7 +1468,6 @@ async function analizarCarguios() {
     if (!carg) { sinCargador.push(r); return; }
     if (CARGADOR_PROPIO.test(carg)) { propios++; return; }
     const sem = str(r['SEMANA']);
-    if (manuales.has(carg.toUpperCase() + '|' + sem)) { omitManual.add(carg + ' (sem ' + sem + ')'); return; }
     const vc = num_(r['VALOR CARGUI']);
     if (!vc) { sinValor.push(r); return; }
     const k = [carg, sem, str(r['Rol Predio']), str(r['Descrip. Predio']), str(r['Nombre Destino']), vc].join('||');
@@ -1481,11 +1482,65 @@ async function analizarCarguios() {
       fecha: fechas.length ? new Date(Math.max(...fechas)) : null
     });
   }).sort((a, b) => Number(a.semana) - Number(b.semana) || a.cargador.localeCompare(b.cargador, 'es') || a.predio.localeCompare(b.predio, 'es'));
+  cargPropuestas = descontarCarguiosManuales(cargPropuestas);
   if (sinCargador.length) cargAvisos.push(`<b>${sinCargador.length}</b> flete(s) con CARGUIO = No sin cargador en la hoja Carguios (guías ${esc(sinCargador.slice(0, 12).map(r => str(r['NºG/D'])).join(', '))}${sinCargador.length > 12 ? '…' : ''}).`);
   if (sinValor.length) cargAvisos.push(`<b>${sinValor.length}</b> flete(s) sin VALOR CARGUI (guías ${esc(sinValor.slice(0, 12).map(r => str(r['NºG/D'])).join(', '))}${sinValor.length > 12 ? '…' : ''}).`);
-  if (omitManual.size) cargAvisos.push(`Ya tienen línea de carguío hecha a mano en el Excel, no se duplican: ${esc([...omitManual].join(', '))}.`);
   if (propios) cargAvisos.push(`${propios} flete(s) cargados por La Cabaña (carguío propio, sin línea).`);
   renderCargPanel();
+}
+
+// Detecta las líneas de carguío que ya agregaste a mano en el Excel y no las vuelve a proponer.
+// Se compara por cantidad (MR), no por la etiqueta de semana ni por el cargador, porque la fecha
+// de la línea manual puede caer en la semana anterior. Se buscan líneas de la misma semana ±1:
+//   1) línea a línea, con el mismo MR (±0,02);
+//   2) lo que quede: un grupo de líneas manuales cuya suma iguale a la de las propuestas restantes.
+function descontarCarguiosManuales(props) {
+  const manual = rawRows.filter(r => !r._gen && str(r['CONCEPTO']).toUpperCase() === 'CARGUIO').map(r => ({
+    gd: str(r['NºG/D']), sem: Number(r['SEMANA']) || 0, mr: num_(r['MR Recep.']), prov: str(r['PROVEEDOR']), usado: false
+  }));
+  if (!manual.length) return props;
+  const semanas = [...new Set(props.map(p => Number(p.semana)))].sort((a, b) => a - b);
+  const quedan = [];
+  semanas.forEach(W => {
+    const ps = props.filter(p => Number(p.semana) === W);
+    const pool = manual.filter(m => !m.usado && Math.abs(m.sem - W) <= 1)
+      .sort((a, b) => Math.abs(a.sem - W) - Math.abs(b.sem - W));
+    const usadas = [], difCarg = [];
+    let resto = [];
+    ps.forEach(p => {
+      const m = pool.find(x => !x.usado && Math.abs(x.mr - p.mr) <= 0.02);
+      if (m) {
+        m.usado = true; usadas.push(m);
+        if (m.prov && m.prov.toUpperCase() !== p.cargador.toUpperCase()) difCarg.push(`línea ${m.gd} a nombre de ${m.prov}, la hoja Carguios dice ${p.cargador}`);
+      } else resto.push(p);
+    });
+    if (resto.length) {
+      const objetivo = resto.reduce((a, p) => a + p.mr, 0);
+      const libres = pool.filter(x => !x.usado).slice(0, 16);
+      let mejor = null;
+      for (let mask = 1; mask < (1 << libres.length) && !mejor; mask++) {
+        let suma = 0;
+        for (let i = 0; i < libres.length; i++) if (mask & (1 << i)) suma += libres[i].mr;
+        if (Math.abs(suma - objetivo) <= 0.05) mejor = libres.filter((_, i) => mask & (1 << i));
+      }
+      if (mejor) {
+        mejor.forEach(m => { m.usado = true; usadas.push(m); });
+        const cargs = new Set(resto.map(p => p.cargador.toUpperCase()));
+        mejor.filter(m => m.prov && !cargs.has(m.prov.toUpperCase()))
+          .forEach(m => difCarg.push(`línea ${m.gd} a nombre de ${m.prov}, la hoja Carguios dice ${[...new Set(resto.map(p => p.cargador))].join(' / ')}`));
+        resto = [];
+      }
+    }
+    if (usadas.length) {
+      const lineas = usadas.map(m => m.gd).sort((a, b) => Number(a) - Number(b)).join(', ');
+      cargAvisos.push(resto.length
+        ? `Semana ${W}: ya ingresaste ${usadas.length} línea(s) de carguío en el Excel (${esc(lineas)}); faltan las ${resto.length} que se proponen.`
+        : `✓ Semana ${W}: carguíos ya ingresados en el Excel (líneas ${esc(lineas)}). No se agrega nada.`);
+      if (difCarg.length) cargAvisos.push(`Semana ${W}, cargador distinto: ${esc(difCarg.join('; '))}.`);
+    }
+    quedan.push(...resto);
+  });
+  return quedan;
 }
 
 function renderCargPanel() {
