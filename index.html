@@ -263,6 +263,7 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
   <div class="cruce" id="cruce"></div>
   <div class="status" id="st"></div>
   <div id="sup-panel"></div>
+  <div id="carg-panel"></div>
   <div id="dup-panel"></div>
   <div id="fact-panel"></div>
 
@@ -275,7 +276,7 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
   <div class="ctrl" id="ctrl">
     <div class="cg">
       <label>Semana</label>
-      <select id="semsel" onchange="actualizarHintSemana()"><option value="TODAS">Todas las semanas</option></select>
+      <select id="semsel" onchange="actualizarHintSemana();analizarCarguios()"><option value="TODAS">Todas las semanas</option></select>
       <div class="sem-hint" id="semhint"></div>
     </div>
     <div class="cg">
@@ -501,7 +502,12 @@ let supGD = null, supGMM = null;   // guías informadas por supervisores (unión
 let supInformes = [];              // [{id, name, filas:[{gd,gmm,...}], nGD, nGMM}]
 let supFilas = [];   // detalle de cada fila del informe (para avisar las no encontradas)
 let supFaltantes = [];
-let plantaCurada = false; // el Excel de planta ya traía la columna PROFORMA
+let plantaCurada = false;
+let archivoBuffer = null, archivoHoja = '', archivoInicioFila = 0; // archivo original (para devolverlo con carguíos)
+let carguiosInfo = null;   // Map(NºGMM|NºG/D → {cargador, con}) desde la hoja "Carguios"
+let cargPropuestas = [], cargCreados = [], cargAvisos = [];
+const PATENTE_CARGUIO = 'CRGI00';
+const CARGADOR_PROPIO = /LA\s*CABA[ÑN]A/i; // carguío propio: no se paga // el Excel de planta ya traía la columna PROFORMA
 let provMensuales = new Set(); // transportistas con proforma mensual
 try { provMensuales = new Set(JSON.parse(localStorage.getItem('pf_mensuales') || '[]')); } catch (e) {}
 let pfs = [];            // proformas en vista previa (generadas, aún no o recién guardadas)
@@ -618,7 +624,11 @@ function leerArchivo(file) {
   r.onload = async e => {
     try {
       const wb = XLSX.read(e.target.result, { type: 'array', cellDates: true });
-      const ws = wb.Sheets[wb.SheetNames[0]];
+      // En el informe mensual la base está en la hoja "Base"; si no existe, se usa la primera hoja
+      const hojaBase = wb.SheetNames.find(n => n.trim().toUpperCase() === 'BASE') || wb.SheetNames[0];
+      const ws = wb.Sheets[hojaBase];
+      archivoBuffer = e.target.result; archivoHoja = hojaBase;
+      leerHojaCarguios(wb);
       const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
       if (!aoa.length) throw new Error('Archivo vacío');
 
@@ -626,9 +636,20 @@ function leerArchivo(file) {
       for (let i = 0; i < Math.min(aoa.length, 5); i++) {
         if (aoa[i].some(c => String(c).trim().toUpperCase().includes('GMM') || String(c).trim() === 'N° PROF')) { hdrIdx = i; break; }
       }
+      archivoInicioFila = XLSX.utils.decode_range(ws['!ref'] || 'A1').s.r; // fila Excel (0-based) del aoa[0]
+      const esArauco = aoa.slice(0, 5).some(r => r.some(c => /NUM_GUIA|FCH_RECEPCION|NOMBRE_SERIE_C/.test(String(c))));
+      if (esArauco) throw new Error('"' + file.name + '" es el detalle crudo de Arauco. Primero pásalo al Formato Informe Guías (con transportista y tarifas) y carga ese archivo.');
       if (hdrIdx < 0) throw new Error('No se encontró encabezado válido.');
 
       const hdrs = aoa[hdrIdx].map(h => String(h).trim());
+      // Columnas mínimas del formato (las agrega el usuario al armar el archivo)
+      const faltan = ['PROVEEDOR', 'SEMANA', 'CONCEPTO', 'VALOR FLETE', 'MR Recep.', 'NºG/D'].filter(c => !hdrs.some(h => h.toUpperCase() === c.toUpperCase()));
+      if (faltan.length) {
+        const esCMPC = hdrs.includes('Nombre Transp.') || hdrs.includes('Sup. Compra');
+        throw new Error(esCMPC
+          ? '"' + file.name + '" es la exportación cruda de CMPC. Primero pásala al Formato Informe Guías (con transportista y tarifas) y carga ese archivo.'
+          : 'Al archivo le faltan columnas del formato: ' + faltan.join(', ') + '.');
+      }
       const hasProformaCol = hdrs.some(h => h.toUpperCase() === 'PROFORMA');
       plantaCurada = hasProformaCol;
       rawRows = [];
@@ -673,6 +694,7 @@ function leerArchivo(file) {
       renderRecCard();
       renderCruce();
       mensajeCarga();
+      analizarCarguios();
     } catch (err) { status('Error: ' + err.message, 'err'); }
   };
   r.readAsArrayBuffer(file);
@@ -826,6 +848,7 @@ async function recalcularFaenas() {
   poblarControles();
   renderCruce();
   mensajeCarga();
+  analizarCarguios();
 }
 
 // Guías del informe de supervisores que no aparecen en la base de planta
@@ -946,17 +969,23 @@ function renderPanelDuplicados() {
 
 /* ═══════════════ SEMANAS ═══════════════ */
 function calcularRangosSemana() {
-  semanaRangos = {};
+  // El rango de cada semana se toma del lunes más frecuente entre sus registros.
+  // Así, guías atrasadas que se incluyen en una semana posterior no corren el rango.
+  const conteo = {};
   rawRows.forEach(r => {
     const sem = Number(r['SEMANA']);
     if (!sem) return;
     const d = parseFechaFlexible(str(r['Fecha Ing']));
     if (!d) return;
-    if (!semanaRangos[sem]) semanaRangos[sem] = { desde: d, hasta: d };
-    else {
-      if (d < semanaRangos[sem].desde) semanaRangos[sem].desde = d;
-      if (d > semanaRangos[sem].hasta) semanaRangos[sem].hasta = d;
-    }
+    const k = isoFecha(lunesDe(d));
+    (conteo[sem] = conteo[sem] || {})[k] = (conteo[sem][k] || 0) + 1;
+  });
+  semanaRangos = {};
+  Object.entries(conteo).forEach(([sem, m]) => {
+    const lunes = Object.entries(m).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
+    const [y, mo, d] = lunes.split('-').map(Number);
+    const desde = new Date(y, mo - 1, d), hasta = new Date(y, mo - 1, d + 6);
+    semanaRangos[sem] = { desde, hasta };
   });
 }
 
@@ -1001,6 +1030,7 @@ function actualizarHintSemana() {
 function poblarControles() {
   const semanas = [...new Set(rowsNuevas.map(r => Number(r['SEMANA'])).filter(n => !isNaN(n) && n > 0))].sort((a, b) => a - b);
   const semSel = document.getElementById('semsel');
+  const semPrev = semSel.value;
   semSel.innerHTML = '<option value="TODAS">Todas las semanas</option>';
   semanas.forEach(s => {
     const rango = fmtRango(s);
@@ -1009,6 +1039,7 @@ function poblarControles() {
     opt.textContent = 'Semana ' + s + (rango ? '  (' + rango + ')' : '');
     semSel.appendChild(opt);
   });
+  if ([...semSel.options].some(o => o.value === semPrev)) semSel.value = semPrev;
   actualizarHintSemana();
   document.getElementById('ctrl').classList.toggle('on', rowsNuevas.length > 0);
   actualizarHintMensual();
@@ -1188,7 +1219,7 @@ function construirProforma(rows, fecha, mesDefault) {
     iva:   lineas.reduce((a, l) => a + l.iva, 0),
     total: lineas.reduce((a, l) => a + l.total, 0),
     fecha, mes: mesPf, fechaRef, fechaHasta,
-    rowKeys: [...new Set(rows.map(r => r._key))],
+    rowKeys: [...new Set([...rows.map(r => r._key), ...rows.flatMap(r => r._cKeys || [])])],
     _rows: rows
   };
 }
@@ -1320,10 +1351,17 @@ async function guardarProformas(sel) {
   const ops = [];
   sel.forEach((p, i) => {
     const folio = asign[i];
-    p._rows.forEach(r => ops.push([r._key, {
-      folio, proveedor: str(r['PROVEEDOR']), numGD: str(r['NºG/D']), concepto: str(r['CONCEPTO']),
-      semana: Number(r['SEMANA']) || 0, creadoEn: FV.serverTimestamp()
-    }]));
+    p._rows.forEach(r => {
+      ops.push([r._key, {
+        folio, proveedor: str(r['PROVEEDOR']), numGD: str(r['NºG/D']), concepto: str(r['CONCEPTO']),
+        semana: Number(r['SEMANA']) || 0, creadoEn: FV.serverTimestamp()
+      }]);
+      // Guías cuyo carguío quedó pagado en esta línea (evita volver a consolidarlas)
+      (r._cKeys || []).forEach(k => ops.push([k, {
+        folio, proveedor: str(r['PROVEEDOR']), numGD: str(r['NºG/D']), concepto: 'CARGUIO-FUENTE',
+        semana: Number(r['SEMANA']) || 0, creadoEn: FV.serverTimestamp()
+      }]));
+    });
   });
   try {
     for (let i = 0; i < ops.length; i += 450) {
@@ -1369,6 +1407,265 @@ function resumirFolios(lista) {
     out.push(i === j ? String(a[i]) : a[i] + '-' + a[j]); i = j;
   }
   return out.join(', ');
+}
+
+/* ═══════════════ CONSOLIDACIÓN DE CARGUÍOS ═══════════════
+   Flete con CARGUIO = "No"  →  cargó otro contratista (hoja "Carguios", columna Cargio).
+   Se crea una línea CONCEPTO=CARGUIO por cargador + semana + predio + destino + valor carguío,
+   con la suma de MR, patente CRGI00 y guía/GMM ficticias correlativas. */
+function leerHojaCarguios(wb) {
+  carguiosInfo = null;
+  const sn = wb.SheetNames.find(n => /^CARGU?IOS?$/i.test(n.trim()));
+  if (!sn) return;
+  const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '', raw: false });
+  const hi = aoa.findIndex(r => r.some(c => /GMM/i.test(String(c))));
+  if (hi < 0) return;
+  const h = aoa[hi].map(c => String(c).trim().toUpperCase());
+  const cGMM = h.findIndex(x => /GMM/.test(x)), cGD = h.findIndex(x => /G\/D/.test(x));
+  const cCarg = h.findIndex(x => /^CARGU?I?O$/.test(x) || x === 'CARGIO' || x === 'CARGADOR');
+  const cCon = h.findIndex(x => /CON\s*CARGU?IO/.test(x));
+  if (cCarg < 0) return;
+  carguiosInfo = new Map();
+  for (let i = hi + 1; i < aoa.length; i++) {
+    const r = aoa[i], info = { cargador: str(r[cCarg]), con: cCon >= 0 ? str(r[cCon]) : '' };
+    if (cGMM >= 0 && normNum(r[cGMM])) carguiosInfo.set('M' + normNum(r[cGMM]), info);
+    if (cGD >= 0 && normNum(r[cGD])) carguiosInfo.set('G' + normNum(r[cGD]), info);
+  }
+}
+
+const esFleteSinCarguio = r => str(r['CONCEPTO']).toUpperCase() === 'FLETE' && /^NO?$/i.test(str(r['CARGUIO']));
+const cKeyDe = r => hashClave(r._key + '|CARG');
+
+async function analizarCarguios() {
+  const panel = document.getElementById('carg-panel');
+  cargPropuestas = []; cargAvisos = [];
+  if (!rawRows.length) { panel.innerHTML = ''; return; }
+  const semFilt = document.getElementById('semsel').value;
+  // Semanas en proceso: las que tienen registros nuevos (y la semana elegida, si hay filtro)
+  const semNuevas = new Set(rowsNuevas.filter(r => !r._gen).map(r => str(r['SEMANA'])));
+  const candidatos = rawRows.filter(r => !r._gen && r._faena && esFleteSinCarguio(r)
+    && semNuevas.has(str(r['SEMANA'])) && (semFilt === 'TODAS' || str(r['SEMANA']) === semFilt));
+  if (!candidatos.length) { panel.innerHTML = ''; renderCargPanel(); return; }
+  if (!carguiosInfo) {
+    panel.innerHTML = `<div class="dup-box" style="border-left-color:var(--ga)"><h4 style="color:var(--gl)">🔗 Carguíos</h4>
+      Hay <b>${candidatos.length}</b> flete(s) con CARGUIO = No, pero el archivo no trae la hoja <b>Carguios</b> para saber quién cargó.</div>`;
+    return;
+  }
+  // Fuentes ya consolidadas en proformas guardadas
+  const ya = await buscarRegistros(candidatos.map(cKeyDe));
+  // Cargador + semana que ya tienen líneas de carguío hechas a mano en el Excel
+  const manuales = new Set(rawRows.filter(r => !r._gen && str(r['CONCEPTO']).toUpperCase() === 'CARGUIO')
+    .map(r => str(r['PROVEEDOR']).toUpperCase() + '|' + str(r['SEMANA'])));
+  const grupos = {}, sinCargador = [], sinValor = [], omitManual = new Set();
+  let propios = 0;
+  const enSesion = new Set(cargCreados.flatMap(g => g.fila._cKeys)); // ya consolidadas en esta carga
+  candidatos.forEach(r => {
+    if (ya.has(cKeyDe(r)) || enSesion.has(cKeyDe(r))) return;
+    const info = carguiosInfo.get('M' + normNum(r['NºGMM'])) || carguiosInfo.get('G' + normNum(r['NºG/D']));
+    const carg = info ? info.cargador : '';
+    if (!carg) { sinCargador.push(r); return; }
+    if (CARGADOR_PROPIO.test(carg)) { propios++; return; }
+    const sem = str(r['SEMANA']);
+    if (manuales.has(carg.toUpperCase() + '|' + sem)) { omitManual.add(carg + ' (sem ' + sem + ')'); return; }
+    const vc = num_(r['VALOR CARGUI']);
+    if (!vc) { sinValor.push(r); return; }
+    const k = [carg, sem, str(r['Rol Predio']), str(r['Descrip. Predio']), str(r['Nombre Destino']), vc].join('||');
+    (grupos[k] = grupos[k] || { cargador: carg, semana: sem, valor: vc, fuentes: [] }).fuentes.push(r);
+  });
+  cargPropuestas = Object.values(grupos).map(g => {
+    const r0 = g.fuentes[0];
+    const fechas = g.fuentes.map(r => parseFechaFlexible(str(r['Fecha Ing']))).filter(Boolean);
+    return Object.assign(g, {
+      mr: Math.round(g.fuentes.reduce((a, r) => a + num_(r['MR Recep.']), 0) * 100) / 100,
+      predio: str(r0['Descrip. Predio']), rol: str(r0['Rol Predio']), destino: str(r0['Nombre Destino']),
+      fecha: fechas.length ? new Date(Math.max(...fechas)) : null
+    });
+  }).sort((a, b) => Number(a.semana) - Number(b.semana) || a.cargador.localeCompare(b.cargador, 'es') || a.predio.localeCompare(b.predio, 'es'));
+  if (sinCargador.length) cargAvisos.push(`<b>${sinCargador.length}</b> flete(s) con CARGUIO = No sin cargador en la hoja Carguios (guías ${esc(sinCargador.slice(0, 12).map(r => str(r['NºG/D'])).join(', '))}${sinCargador.length > 12 ? '…' : ''}).`);
+  if (sinValor.length) cargAvisos.push(`<b>${sinValor.length}</b> flete(s) sin VALOR CARGUI (guías ${esc(sinValor.slice(0, 12).map(r => str(r['NºG/D'])).join(', '))}${sinValor.length > 12 ? '…' : ''}).`);
+  if (omitManual.size) cargAvisos.push(`Ya tienen línea de carguío hecha a mano en el Excel, no se duplican: ${esc([...omitManual].join(', '))}.`);
+  if (propios) cargAvisos.push(`${propios} flete(s) cargados por La Cabaña (carguío propio, sin línea).`);
+  renderCargPanel();
+}
+
+function renderCargPanel() {
+  const panel = document.getElementById('carg-panel');
+  if (!cargPropuestas.length && !cargCreados.length && !cargAvisos.length) { panel.innerHTML = ''; return; }
+  const filaHTML = (g, n) => `<tr><td>${n ? '<b>' + n + '</b>' : '—'}</td><td>${esc(g.semana)}</td><td>${esc(g.cargador)}</td>
+      <td>${esc(g.predio)} → ${esc(g.destino)}</td><td style="text-align:right">${g.fuentes.length}</td>
+      <td style="text-align:right">${fmtD2(g.mr)}</td><td style="text-align:right">${fmtMiles(g.valor)}</td><td style="text-align:right">${fmtMiles(g.mr * g.valor)}</td></tr>`;
+  const tabla = (lista, conNum) => `<div style="overflow:auto;max-height:300px;margin-top:8px;"><table class="ftab">
+      <thead><tr><th>Guía</th><th>Sem.</th><th>Cargador</th><th>Predio → Destino</th><th style="text-align:right">Guías</th><th style="text-align:right">MR</th><th style="text-align:right">Valor</th><th style="text-align:right">Neto</th></tr></thead>
+      <tbody>${lista.map(g => filaHTML(g, conNum ? g.num : '')).join('')}</tbody></table></div>`;
+  panel.innerHTML = `<div class="dup-box" style="border-left-color:var(--gl)">
+    <h4 style="color:var(--gl)">🔗 Consolidación de carguíos</h4>
+    ${cargCreados.length ? `<div>✓ Se crearon <b>${cargCreados.length}</b> línea(s) de carguío con patente <b>${PATENTE_CARGUIO}</b> (guías ${resumirFolios(cargCreados.map(g => g.num))}). Ya están incluidas al generar las proformas.</div>
+      ${tabla(cargCreados, true)}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+        <button class="tbtn" style="border-color:var(--ok);color:var(--ok)" onclick="exportarExcelConCarguios(this)">⬇ Descargar Excel con carguíos</button>
+      </div>` : ''}
+    ${cargPropuestas.length ? `<div ${cargCreados.length ? 'style="margin-top:12px"' : ''}><b>${cargPropuestas.length}</b> línea(s) de carguío por crear (fletes con CARGUIO = No, agrupados por cargador, semana, predio y destino):</div>
+      ${tabla(cargPropuestas, false)}
+      <button class="tbtn" style="margin-top:8px;border-color:var(--gl);color:var(--gl)" onclick="crearCarguios(this)">➕ Crear ${cargPropuestas.length} línea(s) de carguío</button>` : ''}
+    ${cargAvisos.length ? `<ul style="margin-top:8px">${cargAvisos.map(a => '<li>' + a + '</li>').join('')}</ul>` : ''}
+  </div>`;
+}
+
+// Último N° de guía ficticia: el mayor entre la base (config/carguio) y el Excel (filas CRGI00)
+function maxGuiaFicticiaExcel() {
+  return rawRows.filter(r => str(r['Camión/ Carro']).toUpperCase() === PATENTE_CARGUIO)
+    .reduce((m, r) => Math.max(m, Number(normNum(r['NºG/D'])) || 0, Number(normNum(r['NºGMM'])) || 0), 0);
+}
+
+async function crearCarguios(btn) {
+  if (!cargPropuestas.length) return;
+  const n = cargPropuestas.length, maxExcel = maxGuiaFicticiaExcel();
+  if (btn) { btn.disabled = true; btn.textContent = 'Creando…'; }
+  let inicio;
+  try {
+    inicio = await db.runTransaction(async tx => {
+      const ref = db.doc('config/carguio');
+      const s = await tx.get(ref);
+      const ult = Math.max(s.exists ? Number(s.data().ultimo) || 0 : 0, maxExcel);
+      tx.set(ref, { ultimo: ult + n, patente: PATENTE_CARGUIO, actualizadoEn: FV.serverTimestamp(), actualizadoPor: usuario() }, { merge: true });
+      return ult + 1;
+    });
+  } catch (e) {
+    inicio = maxExcel + 1;
+    status('⚠ No se pudo reservar el correlativo en la base (' + e.message + '). Se usó el siguiente al del Excel: ' + inicio + '. Revisa las reglas de Firestore (config/carguio).', 'err');
+  }
+  const r0base = rawRows.find(r => !r._gen) || {};
+  cargPropuestas.forEach((g, i) => {
+    const num = inicio + i, f0 = g.fuentes[0];
+    const fila = {
+      'NºGMM': String(num), 'NºG/D': String(num), 'Camión/ Carro': PATENTE_CARGUIO,
+      'Fecha Ing': g.fecha ? fmtFecha(g.fecha) : str(f0['Fecha Ing']),
+      'EE/PP': str(f0['EE/PP']), 'MR Recep.': String(g.mr),
+      'Comuna Ctto.': str(f0['Comuna Ctto.']), 'Nombre Destino': g.destino, 'Rol Predio': g.rol, 'Descrip. Predio': g.predio,
+      'PREDIO 2': str(f0['PREDIO 2']), 'DESTINO2': str(f0['DESTINO2']), 'DESDE-HASTA': str(f0['DESDE-HASTA']),
+      'VALOR FLETE': String(g.valor), 'VALOR CARGUI': String(g.valor), 'PRECIO FLETE': String(g.valor),
+      'CARGUIO': 'No', 'CONCEPTO': 'CARGUIO', 'UM': 'CARGUIO', 'GLOSA': 'CARGUIO', 'PROVEEDOR': g.cargador,
+      'RAZON SOCIAL': str(f0['RAZON SOCIAL'] || r0base['RAZON SOCIAL']), 'RUT': str(f0['RUT'] || r0base['RUT']),
+      'DIRECCION': str(f0['DIRECCION'] || r0base['DIRECCION']), 'COMUNA': str(f0['COMUNA'] || r0base['COMUNA']),
+      'TELEFONO': str(f0['TELEFONO'] || r0base['TELEFONO']), 'GIRO': str(f0['GIRO'] || r0base['GIRO']), 'E-MAIL': str(f0['E-MAIL'] || r0base['E-MAIL']),
+      'SEMANA': g.semana, 'PROFORMA': 'SI',
+      _gen: true, _faena: true, _fecha: g.fecha,
+      _cKeys: g.fuentes.map(cKeyDe)
+    };
+    fila._key = hashClave('CARG|' + [...fila._cKeys].sort().join(','));
+    g.num = num; g.fila = fila;
+    rawRows.push(fila);
+  });
+  cargCreados = cargCreados.concat(cargPropuestas);
+  cargPropuestas = [];
+  rowsNuevas = rawRows.filter(r => r._faena && !r._dupDB && !r._dupArchivo);
+  pfs = []; document.getElementById('pfsec').classList.remove('on'); document.getElementById('cards').classList.remove('on');
+  poblarControles(); renderCruce();
+  await analizarCarguios();
+  status('✓ ' + n + ' línea(s) de carguío creadas (guías ' + inicio + ' a ' + (inicio + n - 1) + '). Ahora puedes generar las proformas o descargar el Excel.', 'ok');
+}
+
+/* ── Devuelve el mismo .xlsx con las líneas de carguío agregadas al final de la hoja base ──
+   Se edita el archivo por dentro: se conservan formato, tablas, fórmulas y las demás hojas. */
+async function exportarExcelConCarguios(btn) {
+  if (!cargCreados.length || !archivoBuffer) return;
+  const txt = btn ? btn.innerHTML : '';
+  if (btn) btn.textContent = 'Preparando…';
+  try {
+    const zip = await JSZip.loadAsync(archivoBuffer);
+    const wbXml = await zip.file('xl/workbook.xml').async('string');
+    const relsXml = await zip.file('xl/_rels/workbook.xml.rels').async('string');
+    const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const sheetTag = wbXml.match(new RegExp('<sheet [^>]*name="' + escRe(archivoHoja.replace(/&/g, '&amp;')) + '"[^>]*>'));
+    if (!sheetTag) throw new Error('no se encontró la hoja ' + archivoHoja);
+    const rid = sheetTag[0].match(/r:id="([^"]+)"/)[1];
+    const target = relsXml.match(new RegExp('<Relationship [^>]*Id="' + rid + '"[^>]*>'))[0].match(/Target="([^"]+)"/)[1];
+    const sheetPath = target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '');
+    let sx = await zip.file(sheetPath).async('string');
+
+    // Filas existentes y fila plantilla (última línea de carguío o, si no hay, la última fila)
+    const nums = [...sx.matchAll(/<row r="(\d+)"/g)].map(m => Number(m[1]));
+    const ultima = Math.max(...nums);
+    const plant = rawRows.filter(r => !r._gen && r._idx !== undefined && str(r['CONCEPTO']).toUpperCase() === 'CARGUIO').pop();
+    const filaPlant = plant ? plant._idx + archivoInicioFila + 1 : ultima;
+    const ini = sx.indexOf('<row r="' + filaPlant + '"');
+    const rowXml = sx.slice(ini, sx.indexOf('</row>', ini) + 6);
+    const spans = (rowXml.match(/spans="([^"]+)"/) || [])[1];
+    // Fórmulas compartidas: el texto está solo en la celda "maestra" (si = id)
+    const maestras = {};
+    for (const m of sx.matchAll(/<c r="[A-Z]+(\d+)"[^>]*>\s*<f ([^>]*)>([^<]+)<\/f>/g)) {
+      const si = (m[2].match(/si="(\d+)"/) || [])[1];
+      if (si && /t="shared"/.test(m[2])) maestras[si] = { f: m[3], fila: Number(m[1]) };
+    }
+    const celdas = {};
+    for (const m of rowXml.matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const st = (m[2].match(/s="(\d+)"/) || [])[1];
+      let f = null, fFila = filaPlant;
+      const fm = m[3] ? m[3].match(/<f([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/) : null;
+      if (fm) {
+        if (fm[2]) f = fm[2];
+        else { const si = (fm[1].match(/si="(\d+)"/) || [])[1]; if (si && maestras[si]) { f = maestras[si].f; fFila = maestras[si].fila; } }
+      }
+      celdas[m[1]] = { s: st, f, fFila };
+    }
+    const ENTRADA = ['NºGMM', 'Fecha Ing', 'NºG/D', 'Camión/ Carro', 'EE/PP', 'MR Recep.', 'Comuna Ctto.', 'Nombre Destino', 'Rol Predio',
+      'Descrip. Predio', 'CARGUIO', 'CONCEPTO', 'UM', 'PROVEEDOR', 'RAZON SOCIAL', 'DIRECCION', 'COMUNA', 'PROFORMA'];
+    const xmlEsc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    // Ajusta referencias relativas (B2, Base!E2…) a la nueva fila; las referencias de tabla no cambian
+    const mover = (f, d) => f.replace(/(^|[^A-Za-z0-9_.\[$])(\$?)([A-Z]{1,3})(\$?)(\d+)(?![\d(A-Za-z_])/g,
+      (all, pre, d1, col, d2, row) => pre + d1 + col + d2 + (d2 ? row : Number(row) + d));
+    const serial = d => Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1899, 11, 30)) / 86400000);
+    let nuevas = '';
+    cargCreados.forEach((g, i) => {
+      const rn = ultima + 1 + i, fila = g.fila;
+      let cs = '';
+      originalHdrs.forEach((h, j) => {
+        const col = XLSX.utils.encode_col(j), ref = col + rn, c = celdas[col] || {}, sAttr = c.s ? ' s="' + c.s + '"' : '';
+        const usaValor = ENTRADA.some(x => x.toUpperCase() === h.toUpperCase());
+        if (usaValor) {
+          let v = fila[h];
+          if (h === 'Fecha Ing' && fila._fecha) v = serial(fila._fecha);
+          if (v === undefined || v === '') { cs += `<c r="${ref}"${sAttr}/>`; return; }
+          const esNum = typeof v === 'number' || (/^-?\d+(\.\d+)?$/.test(String(v)) && !/^0\d/.test(String(v)));
+          cs += esNum ? `<c r="${ref}"${sAttr}><v>${v}</v></c>` : `<c r="${ref}"${sAttr} t="inlineStr"><is><t>${xmlEsc(v)}</t></is></c>`;
+        } else if (c.f) {
+          cs += `<c r="${ref}"${sAttr}><f>${mover(c.f, rn - c.fFila)}</f></c>`;
+        } else cs += `<c r="${ref}"${sAttr}/>`;
+      });
+      nuevas += `<row r="${rn}"${spans ? ' spans="' + spans + '"' : ''}>${cs}</row>`;
+    });
+    const fin = ultima + cargCreados.length;
+    sx = sx.replace('</sheetData>', nuevas + '</sheetData>');
+    sx = sx.replace(/<dimension ref="([A-Z]+\d+):([A-Z]+)\d+"\/>/, (m, a, b) => `<dimension ref="${a}:${b}${fin}"/>`);
+    zip.file(sheetPath, sx);
+
+    // Extiende la tabla de la hoja (si termina en la última fila) para que las fórmulas la reconozcan
+    const sheetRelsPath = sheetPath.replace(/([^/]+)$/, '_rels/$1.rels');
+    if (zip.file(sheetRelsPath)) {
+      const sr = await zip.file(sheetRelsPath).async('string');
+      for (const m of sr.matchAll(/Target="([^"]*tables\/[^"]+)"/g)) {
+        const tPath = 'xl/' + m[1].replace(/^(\.\.\/)+/, '');
+        if (!zip.file(tPath)) continue;
+        let tx = await zip.file(tPath).async('string');
+        tx = tx.replace(/(<table [^>]*ref=")([A-Z]+\d+):([A-Z]+)(\d+)(")/, (all, a, b, c, d, e) => Number(d) === ultima ? a + b + ':' + c + fin + e : all)
+               .replace(/(<autoFilter [^>]*ref=")([A-Z]+\d+):([A-Z]+)(\d+)(")/, (all, a, b, c, d, e) => Number(d) === ultima ? a + b + ':' + c + fin + e : all);
+        zip.file(tPath, tx);
+      }
+    }
+    // Excel recalcula todo al abrir
+    zip.file('xl/workbook.xml', wbXml.includes('<calcPr')
+      ? wbXml.replace(/<calcPr([^>]*?)\/>/, (m, a) => a.includes('fullCalcOnLoad') ? m : '<calcPr' + a + ' fullCalcOnLoad="1"/>')
+      : wbXml);
+    const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', compression: 'DEFLATE' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nombreArchivo.replace(/\.xlsx?$/i, '') + '_CON_CARGUIOS.xlsx';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    status('✓ Excel descargado con ' + cargCreados.length + ' línea(s) de carguío agregadas al final de la hoja ' + archivoHoja + '.', 'ok');
+  } catch (e) {
+    status('Error al preparar el Excel: ' + e.message + (/\.xls$/i.test(nombreArchivo) ? ' (el archivo debe ser .xlsx)' : ''), 'err');
+  } finally { if (btn) btn.innerHTML = txt; }
 }
 
 /* ═══════════════ FACTURAS DESDE EL EXCEL ═══════════════ */
@@ -1453,7 +1750,7 @@ function descargarExcelFolios() {
   const aoa = originalAoa.map(r => [...r]);
   let idx = originalHdrs.findIndex(h => h === 'N° PROF');
   if (idx < 0) { idx = aoa[originalHdrIdx].length; aoa[originalHdrIdx][idx] = 'N° PROF'; }
-  pfs.filter(p => p.guardada).forEach(p => p._rows.forEach(r => { aoa[r._idx][idx] = p.num; }));
+  pfs.filter(p => p.guardada).forEach(p => p._rows.forEach(r => { if (r._idx !== undefined) aoa[r._idx][idx] = p.num; }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Base fletes');
   XLSX.writeFile(wb, (nombreArchivo.replace(/\.xlsx?$/i, '') || 'Base_Fletes') + '_con_folios.xlsx');
@@ -1469,6 +1766,8 @@ function limpiarDatos() {
   document.getElementById('fact-panel').innerHTML = '';
   document.getElementById('sup-panel').innerHTML = ''; supFaltantes = [];
   colFact = colFechaFact = null; factPropuestas = []; plantaCurada = false;
+  archivoBuffer = null; carguiosInfo = null; cargPropuestas = []; cargCreados = [];
+  document.getElementById('carg-panel').innerHTML = '';
   document.getElementById('ctrl').classList.remove('on');
   document.getElementById('cards').classList.remove('on');
   document.getElementById('pfsec').classList.remove('on');
