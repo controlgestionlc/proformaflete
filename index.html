@@ -263,6 +263,7 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
   <div class="cruce" id="cruce"></div>
   <div class="status" id="st"></div>
   <div id="sup-panel"></div>
+  <div id="noinf-panel"></div>
   <div id="carg-panel"></div>
   <div id="dup-panel"></div>
   <div id="fact-panel"></div>
@@ -821,10 +822,14 @@ function renderCruce() {
   if (!rawRows.length) { el.classList.remove('on'); el.innerHTML = ''; return; }
   const nFaena = rawRows.filter(r => r._faena).length;
   el.classList.add('on');
+  const control = plantaCurada && supGD;
+  const nNoInf = control ? rawRows.filter(r => r._noInformada && r._faena && !r._dupDB && str(r['CONCEPTO']).toUpperCase() !== 'CARGUIO' && !(Number(str(r['N° PROF'])) > 0)).length : 0;
   el.innerHTML = `
     <div><span class="cl">Recepciones</span><span class="cv">${rawRows.length}</span></div>
-    <div><span class="cl">De faenas propias</span><span class="cv ok">${nFaena}</span></div>
-    <div><span class="cl">Excluidas (terceros)</span><span class="cv">${rawRows.length - nFaena}</span></div>
+    <div><span class="cl">${plantaCurada ? 'Marcadas PROFORMA = SI' : 'De faenas propias'}</span><span class="cv ok">${nFaena}</span></div>
+    ${control
+      ? `<div><span class="cl">Nuevas sin informe de supervisor</span><span class="cv" style="color:${nNoInf ? 'var(--gl)' : 'var(--gd)'}">${nNoInf}</span></div>`
+      : `<div><span class="cl">Excluidas (terceros)</span><span class="cv">${rawRows.length - nFaena}</span></div>`}
     <div><span class="cl">Nuevas para proforma</span><span class="cv">${rowsNuevas.length}</span></div>
     ${!supGD && !plantaCurada ? '<div style="flex:1;color:var(--gl);font-weight:600;font-size:.82rem;">⬅ Carga los informes de supervisores (apartado 2) para identificar las faenas propias.</div>' : ''}`;
   document.getElementById('card-sup').classList.toggle('falta', !supGD && !plantaCurada);
@@ -835,9 +840,14 @@ function renderCruce() {
 function aplicarFiltroFaenas() {
   const tieneNum = r => Number(str(r['N° PROF'])) > 0; // ya emitida antes: se respeta
   rawRows.forEach(r => {
-    if (tieneNum(r)) { r._faena = true; return; }
-    if (supGD) r._faena = supGD.has(normNum(r['NºG/D'])) || supGMM.has(normNum(r['NºGMM']));
-    else r._faena = plantaCurada; // sin informe: solo si el Excel ya venía marcado con PROFORMA
+    const informada = !!supGD && (supGD.has(normNum(r['NºG/D'])) || supGMM.has(normNum(r['NºGMM'])));
+    r._noInformada = !!supGD && !informada;
+    if (tieneNum(r) || r._gen) { r._faena = true; return; }
+    // Las líneas de carguío usan guías ficticias: nunca están en un informe de supervisor
+    if (str(r['CONCEPTO']).toUpperCase() === 'CARGUIO') { r._faena = true; return; }
+    // Si el Excel viene marcado con PROFORMA = SI, esa marca manda; los informes quedan como control
+    if (plantaCurada) { r._faena = true; return; }
+    r._faena = informada;
   });
 }
 
@@ -856,6 +866,30 @@ async function recalcularFaenas() {
 }
 
 // Guías del informe de supervisores que no aparecen en la base de planta
+// Control: guías nuevas marcadas PROFORMA = SI que ningún supervisor informó (se incluyen igual)
+function renderNoInformadas() {
+  const panel = document.getElementById('noinf-panel');
+  if (!plantaCurada || !supGD || !rawRows.length) { panel.innerHTML = ''; return; }
+  const semFilt = document.getElementById('semsel').value;
+  const lista = rawRows.filter(r => r._noInformada && r._faena && !r._dupDB && !r._gen
+    && str(r['CONCEPTO']).toUpperCase() !== 'CARGUIO' && !(Number(str(r['N° PROF'])) > 0)
+    && (semFilt === 'TODAS' || str(r['SEMANA']) === semFilt));
+  if (!lista.length) { panel.innerHTML = ''; return; }
+  const porProv = {};
+  lista.forEach(r => { const k = str(r['PROVEEDOR']) || '(sin proveedor)'; (porProv[k] = porProv[k] || []).push(r); });
+  panel.innerHTML = `<div class="dup-box" style="border-left-color:var(--ga)">
+    <h4 style="color:var(--gl)">📝 Marcadas para proforma sin informe de supervisor (${lista.length})${semFilt !== 'TODAS' ? ' · semana ' + esc(semFilt) : ''}</h4>
+    <div>Se incluyen igual porque en el Excel tienen PROFORMA = SI. Revisa que correspondan a faenas propias.</div>
+    <div style="overflow:auto;max-height:220px;margin-top:8px;"><table class="ftab">
+      <thead><tr><th>Transportista</th><th>Sem.</th><th style="text-align:right">Guías</th><th>N° G/D</th><th>Predio → Destino</th><th style="text-align:right">MR</th></tr></thead>
+      <tbody>${Object.entries(porProv).sort().map(([p, rs]) => `<tr><td>${esc(p)}</td>
+        <td>${esc([...new Set(rs.map(r => str(r['SEMANA'])))].join(', '))}</td><td style="text-align:right">${rs.length}</td>
+        <td>${esc(rs.slice(0, 8).map(r => str(r['NºG/D'])).join(', '))}${rs.length > 8 ? '…' : ''}</td>
+        <td>${esc([...new Set(rs.map(r => str(r['Descrip. Predio']) + ' → ' + str(r['Nombre Destino'])))].slice(0, 2).join('; '))}</td>
+        <td style="text-align:right">${fmtD2(rs.reduce((a, r) => a + num_(r['MR Recep.']), 0))}</td></tr>`).join('')}</tbody></table></div>
+  </div>`;
+}
+
 function renderSupFaltantes() {
   const panel = document.getElementById('sup-panel');
   supFaltantes = [];
@@ -1444,6 +1478,7 @@ const cKeyDe = r => hashClave(r._key + '|CARG');
 let cargAnalisis = null;
 function analizarCarguios() { cargAnalisis = _analizarCarguios(); return cargAnalisis; }
 async function _analizarCarguios() {
+  renderNoInformadas();
   const panel = document.getElementById('carg-panel');
   cargPropuestas = []; cargAvisos = [];
   if (!rawRows.length) { panel.innerHTML = ''; return; }
