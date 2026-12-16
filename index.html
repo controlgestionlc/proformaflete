@@ -1086,7 +1086,8 @@ function semTxtLargo(p) { return ((p.semanas && p.semanas.length > 1) ? 'Semanas
 function semanasDe(p) { return (p.semanas && p.semanas.length) ? p.semanas.map(String) : [String(p.semana)]; }
 
 /* ═══════════════ GENERAR (misma lógica de agrupación y cálculo) ═══════════════ */
-function generar() {
+async function generar() {
+  if (cargAnalisis) await cargAnalisis;
   if (!rowsNuevas.length) { status('No hay registros nuevos para generar.', 'err'); return; }
   const semFilt  = document.getElementById('semsel').value;
   const concFilt = document.getElementById('concsel').value;
@@ -1440,7 +1441,9 @@ function leerHojaCarguios(wb) {
 const esFleteSinCarguio = r => str(r['CONCEPTO']).toUpperCase() === 'FLETE' && /^NO?$/i.test(str(r['CARGUIO']));
 const cKeyDe = r => hashClave(r._key + '|CARG');
 
-async function analizarCarguios() {
+let cargAnalisis = null;
+function analizarCarguios() { cargAnalisis = _analizarCarguios(); return cargAnalisis; }
+async function _analizarCarguios() {
   const panel = document.getElementById('carg-panel');
   cargPropuestas = []; cargAvisos = [];
   if (!rawRows.length) { panel.innerHTML = ''; return; }
@@ -1448,7 +1451,7 @@ async function analizarCarguios() {
   // Semanas en proceso: las que tienen registros nuevos (y la semana elegida, si hay filtro)
   const semNuevas = new Set(rowsNuevas.filter(r => !r._gen).map(r => str(r['SEMANA'])));
   const candidatos = rawRows.filter(r => !r._gen && r._faena && esFleteSinCarguio(r)
-    && semNuevas.has(str(r['SEMANA'])) && (semFilt === 'TODAS' || str(r['SEMANA']) === semFilt));
+    && semNuevas.has(str(r['SEMANA'])));
   if (!candidatos.length) { panel.innerHTML = ''; renderCargPanel(); return; }
   if (!carguiosInfo) {
     panel.innerHTML = `<div class="dup-box" style="border-left-color:var(--ga)"><h4 style="color:var(--gl)">🔗 Carguíos</h4>
@@ -1465,11 +1468,12 @@ async function analizarCarguios() {
     if (ya.has(cKeyDe(r)) || enSesion.has(cKeyDe(r))) return;
     const info = carguiosInfo.get('M' + normNum(r['NºGMM'])) || carguiosInfo.get('G' + normNum(r['NºG/D']));
     const carg = info ? info.cargador : '';
-    if (!carg) { sinCargador.push(r); return; }
-    if (CARGADOR_PROPIO.test(carg)) { propios++; return; }
+    const enVista = semFilt === 'TODAS' || str(r['SEMANA']) === semFilt;
+    if (!carg) { if (enVista) sinCargador.push(r); return; }
+    if (CARGADOR_PROPIO.test(carg)) { if (enVista) propios++; return; }
     const sem = str(r['SEMANA']);
     const vc = num_(r['VALOR CARGUI']);
-    if (!vc) { sinValor.push(r); return; }
+    if (!vc) { if (enVista) sinValor.push(r); return; }
     const k = [carg, sem, str(r['Rol Predio']), str(r['Descrip. Predio']), str(r['Nombre Destino']), vc].join('||');
     (grupos[k] = grupos[k] || { cargador: carg, semana: sem, valor: vc, fuentes: [] }).fuentes.push(r);
   });
@@ -1482,7 +1486,8 @@ async function analizarCarguios() {
       fecha: fechas.length ? new Date(Math.max(...fechas)) : null
     });
   }).sort((a, b) => Number(a.semana) - Number(b.semana) || a.cargador.localeCompare(b.cargador, 'es') || a.predio.localeCompare(b.predio, 'es'));
-  cargPropuestas = descontarCarguiosManuales(cargPropuestas);
+  cargPropuestas = descontarCarguiosManuales(cargPropuestas, semFilt)
+    .filter(g => semFilt === 'TODAS' || String(g.semana) === semFilt);
   if (sinCargador.length) cargAvisos.push(`<b>${sinCargador.length}</b> flete(s) con CARGUIO = No sin cargador en la hoja Carguios (guías ${esc(sinCargador.slice(0, 12).map(r => str(r['NºG/D'])).join(', '))}${sinCargador.length > 12 ? '…' : ''}).`);
   if (sinValor.length) cargAvisos.push(`<b>${sinValor.length}</b> flete(s) sin VALOR CARGUI (guías ${esc(sinValor.slice(0, 12).map(r => str(r['NºG/D'])).join(', '))}${sinValor.length > 12 ? '…' : ''}).`);
   if (propios) cargAvisos.push(`${propios} flete(s) cargados por La Cabaña (carguío propio, sin línea).`);
@@ -1494,9 +1499,9 @@ async function analizarCarguios() {
 // de la línea manual puede caer en la semana anterior. Se buscan líneas de la misma semana ±1:
 //   1) línea a línea, con el mismo MR (±0,02);
 //   2) lo que quede: un grupo de líneas manuales cuya suma iguale a la de las propuestas restantes.
-function descontarCarguiosManuales(props) {
+function descontarCarguiosManuales(props, semFilt) {
   const manual = rawRows.filter(r => !r._gen && str(r['CONCEPTO']).toUpperCase() === 'CARGUIO').map(r => ({
-    gd: str(r['NºG/D']), sem: Number(r['SEMANA']) || 0, mr: num_(r['MR Recep.']), prov: str(r['PROVEEDOR']), usado: false
+    gd: str(r['NºG/D']), sem: Number(r['SEMANA']) || 0, mr: num_(r['MR Recep.']), prov: str(r['PROVEEDOR']), usado: false, row: r
   }));
   if (!manual.length) return props;
   const semanas = [...new Set(props.map(p => Number(p.semana)))].sort((a, b) => a - b);
@@ -1531,8 +1536,13 @@ function descontarCarguiosManuales(props) {
         resto = [];
       }
     }
-    if (usadas.length) {
+    // Las líneas manuales emparejadas pasan a la semana de los fletes que cubren
+    const movidas = usadas.filter(m => m.sem !== W);
+    movidas.forEach(m => { m.row._semOriginal = m.row._semOriginal || str(m.row['SEMANA']); m.row['SEMANA'] = String(W); m.sem = W; });
+    const ver = semFilt === 'TODAS' || String(W) === semFilt;
+    if (usadas.length && ver) {
       const lineas = usadas.map(m => m.gd).sort((a, b) => Number(a) - Number(b)).join(', ');
+      if (movidas.length) cargAvisos.push(`Semana ${W}: la(s) línea(s) ${esc(movidas.map(m => m.gd).join(', '))} tenían fecha de la semana ${esc(movidas[0].row._semOriginal)}; se incluyen en las proformas de la semana ${W}.`);
       cargAvisos.push(resto.length
         ? `Semana ${W}: ya ingresaste ${usadas.length} línea(s) de carguío en el Excel (${esc(lineas)}); faltan las ${resto.length} que se proponen.`
         : `✓ Semana ${W}: carguíos ya ingresados en el Excel (líneas ${esc(lineas)}). No se agrega nada.`);
