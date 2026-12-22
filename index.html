@@ -940,7 +940,8 @@ function renderCruce() {
     <div><span class="cl">${plantaCurada ? 'Marcadas PROFORMA = SI' : 'De faenas propias'}</span><span class="cv ok">${nFaena}</span></div>
     ${control
       ? `<div><span class="cl">Nuevas sin informe de supervisor</span><span class="cv" style="color:${nNoInf ? 'var(--gl)' : 'var(--gd)'}">${nNoInf}</span></div>`
-      : `<div><span class="cl">Excluidas (terceros)</span><span class="cv">${base.filter(r => !r._faena && !r._propia && !r._rolPropio).length}</span></div>`}
+      : `<div><span class="cl">Excluidas (terceros)</span><span class="cv">${base.filter(r => !r._faena && !r._propia && !r._rolPropio && !r._sinInforme).length}</span></div>`}
+    ${base.some(r => r._sinInforme) ? `<div><span class="cl">Falta informe de supervisor</span><span class="cv" style="color:var(--red)">${base.filter(r => r._sinInforme).length}</span></div>` : ''}
     ${nPropia ? `<div><span class="cl">Camiones La Cabaña (excluidos)</span><span class="cv">${nPropia}</span></div>` : ''}
     ${nPend ? `<div><span class="cl">Con datos por completar</span><span class="cv" style="color:var(--red)">${nPend}</span></div>` : ''}
     <div><span class="cl">Nuevas para proforma</span><span class="cv">${rowsNuevas.length}</span></div>
@@ -1305,6 +1306,8 @@ function cruzarRecepciones() {
   filas.forEach(r => { r._sup = seguro(r) || null; r._dudosa = false; if (r._sup) roles.add(normRol(r['Rol Predio'])); });
   filas.forEach(r => {
     const rol = normRol(r['Rol Predio']), gd = normNum(r['NºG/D']), gmm = normNum(r['NºGMM']), pat = normPat(r['Camión/ Carro']);
+    // Rol que ya se ha pagado antes (hoja Base) y del que hoy no hay ninguna guía informada
+    r._sinInforme = !!supGD && !roles.has(rol) && !esPatentePropia(pat) && !!(maestros && maestros.rolPred[rol]);
     r._propia = esPatentePropia(pat); r._rolPropio = roles.has(rol) && !rolesExcl.has(rol);
     // 2ª pasada: solo calza la guía o la GMM y la patente es otra. Se acepta únicamente dentro de un rol propio
     if (!r._sup && roles.has(rol)) { const l = [...(porGD.get(gd) || []), ...(porGMM.get(gmm) || [])]; if (l.length) { r._sup = mejor(l, pat); r._dudosa = true; } }
@@ -1394,6 +1397,15 @@ function renderRecepPanel() {
     `Solo se consideran estos roles. Desmarca el que no corresponda a una faena propia.
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${[...infoRoles.values()].filter(i => i.n > i.lc).sort((a, b) => b.n - a.n).map(i => `<label class="tbtn" style="font-weight:600"><input type="checkbox" ${rolesExcl.has(i.rol) ? '' : 'checked'} data-ac="rol" data-k="${esc(i.rol)}"> ${esc(i.predio)} <span style="color:var(--mu)">${esc(i.rol)} · ${i.inf} de ${i.n - i.lc} informadas${i.lc ? ' · ' + i.lc + ' La Cabaña' : ''}</span></label>`).join('')}</div>
     ${maestros ? `<div class="note">Tarifas y patentes tomadas de ${esc(maestros.archivo || 'el último INFORME')}. Se actualizan solas al cargar un INFORME más nuevo.</div>` : ''}`, 'ok');
+  // Predios propios sin informe de supervisor cargado: solo se avisa, no se incluyen
+  const W = semanaRangos[semTrabajoVal];
+  const falta = rawRows.filter(r => r._sinInforme && !r._dupDB && (enTrabajo(r) || (W && r._fecha < W.desde)));
+  if (falta.length) {
+    const g = new Map();
+    falta.forEach(r => { const k = normRol(r['Rol Predio']) + '|' + r['SEMANA']; (g.get(k) || g.set(k, []).get(k)).push(r); });
+    h += caja('🚨 Falta el informe de supervisor (' + falta.length + ' recepciones sin proforma)', 'Estos predios ya los has pagado antes, pero ningún informe cargado trae sus guías. <b>No se incluyen</b> en las proformas: carga el informe del supervisor en el apartado 2.' +
+      tabla(['Predio', 'Rol', 'Sem.', 'Recepciones', 'MR/M3', 'N° G/D'], [...g.values()].sort((a, b) => Number(b[0]['SEMANA']) - Number(a[0]['SEMANA']) || b.length - a.length).map(l => `<tr><td><b>${esc(l[0]['Descrip. Predio'])}</b></td><td>${esc(l[0]['Rol Predio'])}</td><td>${esc(l[0]['SEMANA'])}</td><td>${l.length}</td><td>${fmtD2(l.reduce((a, r) => a + num_(r['MR Recep.']), 0))}</td><td>${esc(l.slice(0, 8).map(r => r['NºG/D']).join(', '))}${l.length > 8 ? '…' : ''}</td></tr>`)), 'red');
+  }
   const vista = rawRows.filter(r => !r._gen && enTrabajo(r) && !r._dupDB);
 
   // Datos por completar: estas guías no entran a proforma hasta resolverlos
@@ -1551,7 +1563,7 @@ async function buscarRegistros(keys) {
 
 async function marcarDuplicados() {
   // Solo recepciones: se consultan las faenas propias de todo el archivo, para detectar rezagados
-  const consulta = r => modoRecep ? (r._faena || r._gen) : enTrabajo(r);
+  const consulta = r => modoRecep ? (r._faena || r._gen || r._sinInforme) : enTrabajo(r);
   // Filas con N° PROF de una proforma que ya está en el historial: guardadas, sin consultar la base
   const folHist = new Set(historial.map(p => p.folio));
   const porFolio = r => { const n = Number(str(r['N° PROF'])); return n > 0 && folHist.has(n) ? n : null; };
