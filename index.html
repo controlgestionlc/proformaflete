@@ -185,10 +185,40 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
 .ftab input:focus{outline:none;border-color:var(--ga);}
 .note{font-size:.76rem;color:var(--mu);margin-top:8px;}
 
+/* INDICADORES */
+.cards.ikpi{grid-template-columns:repeat(6,1fr);}
+.card .cs{font-size:.7rem;color:var(--mu);margin-top:3px;line-height:1.3;}
+.ipan{background:var(--wh);border:1px solid var(--bo);border-radius:10px;padding:14px 16px;margin-top:14px;min-width:0;}
+.ipan h3{font-family:'Barlow Condensed',sans-serif;font-size:1rem;color:var(--gd);text-transform:uppercase;letter-spacing:.4px;}
+.igraf{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.iley{font-size:.74rem;color:var(--mu);display:flex;gap:14px;margin:2px 0 6px;}
+.iley i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;}
+.ipan svg{display:block;max-width:100%;}
+.ipan svg text{font-family:'Barlow',sans-serif;font-size:11px;fill:#78716c;}
+.ipan svg text.fin{font-weight:700;fill:#1c1917;}
+.ipan .hit{outline:none;}
+.ipan .hit:hover,.ipan .hit:focus{fill:rgba(41,37,36,.06);}
+.idims{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
+.idims button{padding:7px 14px;border-radius:6px;border:1.5px solid var(--bo);background:var(--wh);font-family:inherit;font-size:.8rem;font-weight:700;color:var(--gm);cursor:pointer;}
+.idims button.on{background:var(--gm);border-color:var(--gm);color:#fff;}
+.iscroll{overflow-x:auto;}
+.itab .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.itab tfoot td{font-weight:700;border-top:2px solid var(--bo);border-bottom:none;}
+.itab .inom{min-width:190px;font-weight:600;}
+.ilink{background:none;border:none;font:inherit;color:inherit;text-align:left;cursor:pointer;padding:0;}
+.ilink:hover{color:var(--gl);text-decoration:underline;}
+.ibar{height:6px;margin-top:4px;}
+.ibar i{display:block;height:100%;background:var(--gl);border-radius:0 3px 3px 0;}
+.imat small{display:block;font-size:.68rem;color:var(--gm);}
+.imat .v{color:var(--bo);}
+#ind-tip{display:none;position:fixed;z-index:90;pointer-events:none;background:var(--gd);color:#fff;font-size:.76rem;line-height:1.45;padding:7px 11px;border-radius:7px;white-space:pre-line;max-width:260px;}
+
 @media (max-width:760px){
   .cards.on{grid-template-columns:repeat(2,1fr);}
   .action-row{grid-template-columns:1fr;}
   .carga-grid{grid-template-columns:1fr;}
+  .cards.ikpi{grid-template-columns:repeat(2,1fr);}
+  .igraf{grid-template-columns:1fr;gap:0;}
   .tabs{margin-left:0;}
   header{padding:8px 14px;}
 }
@@ -220,6 +250,7 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
   <div class="tabs">
     <button class="tab on" id="tab-gen" onclick="verTab('gen')">Generar</button>
     <button class="tab" id="tab-hist" onclick="verTab('hist')">Historial</button>
+    <button class="tab" id="tab-ind" onclick="verTab('ind')">Indicadores</button>
   </div>
   <div class="hright">
     <button class="hbadge zero" id="badge-fact" onclick="abrirFacturasPendientes()">Facturas pendientes: 0</button>
@@ -368,6 +399,39 @@ main{max-width:1040px;margin:0 auto;padding:26px 18px 60px;}
       <button class="action-btn" onclick="generarResumenPDF(historialFiltrado())">▦ Resumen PDF filtrado</button>
     </div>
   </div>
+</section>
+
+<!-- ─── TAB INDICADORES ─── -->
+<section id="sec-ind" class="hidden">
+  <div class="hfilters">
+    <div class="cg"><label for="i-per">Período</label><select id="i-per" onchange="cargarIndicadores()"></select></div>
+    <div class="cg"><label for="i-predio">Predio de origen</label><select id="i-predio" onchange="renderIndicadores()"><option value="TODAS">Todos</option></select></div>
+    <div class="cg"><label for="i-planta">Planta de entrega</label><select id="i-planta" onchange="renderIndicadores()"><option value="TODAS">Todas</option></select></div>
+    <div class="cg"><label for="i-prov">Transportista</label><select id="i-prov" onchange="renderIndicadores()"><option value="TODAS">Todos</option></select></div>
+    <button class="btn-gen" onclick="cargarIndicadores(true)">↻ Actualizar</button>
+    <button class="tbtn hidden" id="i-limpiar" onclick="limpiarFiltrosInd()">✕ Quitar filtros</button>
+  </div>
+  <div class="status" id="st-i"></div>
+  <div class="empty hidden" id="ind-vacio" style="margin-top:16px;">No hay fletes para el período y los filtros seleccionados.</div>
+  <div id="ind-cont" class="hidden">
+    <div class="cards on ikpi" id="ind-kpi"></div>
+    <div class="igraf">
+      <div class="ipan"><h3>Neto semanal ($ millones)</h3><div class="iley"><span><i style="background:#c2670a"></i>Transporte</span><span><i style="background:#2a78d6"></i>Carguío</span></div><div id="ind-g1"></div></div>
+      <div class="ipan"><h3 id="ind-um-t">Transporte por MR ($)</h3><div class="iley">Promedio semanal, sin carguío</div><div id="ind-g2"></div></div>
+    </div>
+    <div class="ipan">
+      <div class="idims" id="ind-dims">
+        <button data-d="predio" onclick="verDimInd('predio')">Predio de origen</button>
+        <button data-d="planta" onclick="verDimInd('planta')">Planta de entrega</button>
+        <button data-d="prov" onclick="verDimInd('prov')">Transportista</button>
+        <button data-d="ruta" onclick="verDimInd('ruta')">Ruta</button>
+      </div>
+      <div class="iscroll" id="ind-rank"></div>
+    </div>
+    <div class="ipan"><h3 id="ind-mat-t">MR por predio y planta</h3><div class="iley">Volumen y, debajo, transporte promedio por unidad. Más color, más volumen.</div><div class="iscroll" id="ind-mat"></div></div>
+    <p class="note" id="ind-nota"></p>
+  </div>
+  <div id="ind-tip" role="tooltip"></div>
 </section>
 </main>
 </div>
@@ -569,11 +633,12 @@ async function iniciarApp() {
 }
 
 function verTab(t) {
-  document.getElementById('sec-gen').classList.toggle('hidden', t !== 'gen');
-  document.getElementById('sec-hist').classList.toggle('hidden', t !== 'hist');
-  document.getElementById('tab-gen').classList.toggle('on', t === 'gen');
-  document.getElementById('tab-hist').classList.toggle('on', t === 'hist');
+  ['gen', 'hist', 'ind'].forEach(x => {
+    document.getElementById('sec-' + x).classList.toggle('hidden', t !== x);
+    document.getElementById('tab-' + x).classList.toggle('on', t === x);
+  });
   if (t === 'hist') renderHistorial();
+  if (t === 'ind') cargarIndicadores();
 }
 
 /* ═══════════════ CONFIG FOLIO ═══════════════ */
@@ -2162,6 +2227,274 @@ async function eliminarProforma(folio) {
     status('✓ Proforma ' + folio + ' eliminada.' + (rawRows.length ? ' Puedes volver a generar desde el Excel cargado.' : ''), 'ok');
   } catch (e) { alert('Error al eliminar: ' + e.message); }
 }
+
+/* ═══════════════ INDICADORES DE GESTIÓN ═══════════════
+   Se calculan desde el detalle guardado (líneas + guías) de cada proforma.
+   Predio: se obtiene de la glosa ("… DESDE PREDIO X, ROL Y, … HASTA Z"); planta: destino de la guía.
+   El neto de cada proforma siempre cuadra con el del Historial. */
+const SIN_DET = 'SIN DETALLE';
+const IND_COL = { transp: '#c2670a', carg: '#2a78d6' };
+let indFilas = [], indDim = 'predio', indToken = 0;
+
+const esCarguioTxt = t => /^CARGU[IÍ]O/i.test(t || '');
+const limpiaNom = v => str(v).toUpperCase().replace(/\s+/g, ' ').replace(/^[\s,.\-]+|[\s,.\-]+$/g, '');
+const normRol = v => str(v).toUpperCase().replace(/\s+/g, '').replace(/^0+(?=\d)/, '');
+function datosGlosa(glosa) {
+  const t = limpiaNom(glosa);
+  const p = t.match(/PREDIO\s+(.+?)\s*(?:,|\bROL\b|\bCOMUNA\b|\bHASTA\b|$)/);
+  const r = t.match(/\bROL\s*:?\s*N?[°º]?\s*([\dA-Z]+(?:\s*-\s*[\dA-Z]+)*)/);
+  const d = t.match(/\bHASTA\s+(.+)$/);
+  return { predio: p ? limpiaNom(p[1]) : '', rol: r ? normRol(r[1]) : '', destino: d ? limpiaNom(d[1]) : '' };
+}
+function sumarDias(iso, n) { const [y, m, d] = iso.split('-').map(Number); return isoFecha(new Date(y, m - 1, d + n)); }
+// Lunes de la semana a la que pertenece la guía (la mensual reúne varias)
+function lunesGuia(pf, g) {
+  if (pf.fechaRef) {
+    const s0 = Number(semanasDe(pf)[0]) || 0, s = Number(g && g.semana) || s0;
+    let dif = s - s0; if (dif < -26) dif += 52;
+    return sumarDias(pf.fechaRef, dif * 7);
+  }
+  const f = g && parseFechaFlexible(g.fecha);
+  return f ? isoFecha(lunesDe(f)) : '';
+}
+
+function filasIndicadores(completas) {
+  const LG = new Map(); // línea → datos de su glosa
+  const porRol = {};    // rol → predios vistos en glosas de flete
+  completas.forEach(pf => (pf.lineas || []).forEach(l => {
+    const d = datosGlosa(l.glosa); LG.set(l, d);
+    if (d.predio && d.rol && !esCarguioTxt(l.um) && !esCarguioTxt(l.glosa)) (porRol[d.rol] = porRol[d.rol] || new Set()).add(d.predio);
+  }));
+  const out = [];
+  completas.forEach(pf => {
+    const lin = (pf.lineas || []).map(l => ({ l, d: LG.get(l), carg: esCarguioTxt(l.um) || esCarguioTxt(l.glosa) }));
+    const base = { folio: pf.folio, prov: limpiaNom(pf.proveedor) || 'SIN NOMBRE', fact: !!pf.nFactura };
+    const propias = [];
+    (pf.guiasDetalle || []).forEach(g => {
+      const carg = esCarguioTxt(g.um), rol = normRol(g.rol), dest = limpiaNom(g.destino), pr = Number(g.precioFlete) || 0;
+      const unit = x => x.carg ? Number(x.l.vCargui) || 0 : (Number(x.l.vFlete) || 0) + (x.l.esCargui === true ? Number(x.l.vCargui) || 0 : 0);
+      let best = null, bp = -1;
+      lin.filter(x => x.carg === carg).forEach(x => {
+        const p = (rol && x.d.rol === rol ? 4 : 0) + (Math.abs(unit(x) - pr) < 0.5 ? 3 : 0) + (dest && x.d.destino === dest ? 2 : 0);
+        if (p > bp) { bp = p; best = x; }
+      });
+      const cant = Number(g.cant) || 0, u = best ? unit(best) : pr;
+      const cUnit = carg ? u : (best && best.l.esCargui === true ? Number(best.l.vCargui) || 0 : 0);
+      // Predio: glosa de la línea si es del mismo rol; si no, el predio conocido de ese rol
+      const unico = porRol[rol] && porRol[rol].size === 1 ? [...porRol[rol]][0] : '';
+      const deGlosa = best && best.d.predio && (!rol || !best.d.rol || best.d.rol === rol) ? best.d.predio : '';
+      const predio = (carg ? unico || deGlosa : deGlosa || unico) || (rol ? 'ROL ' + rol : SIN_DET);
+      propias.push({ ...base, tipo: carg ? 'C' : 'F', predio, planta: dest || (best && best.d.destino) || SIN_DET,
+        um: carg ? 'CARGUIO' : (limpiaNom(g.um) || 'MR'), cant, sem: lunesGuia(pf, g), numSem: Number(g.semana) || Number(pf.semana) || 0,
+        transp: (u - cUnit) * cant, carg: cUnit * cant, cantCarg: cUnit > 0 ? cant : 0, tarifa: carg ? 0 : u - cUnit,
+        viaje: carg ? '' : pf.folio + '|' + (g.numGD || g.gmm) });
+    });
+    // Cuadre con el neto de la proforma
+    const dif = (Number(pf.neto) || 0) - propias.reduce((a, f) => a + f.transp + f.carg, 0);
+    if (propias.length && Math.abs(dif) <= propias.length + 1) {
+      const m = propias.reduce((a, b) => b.transp + b.carg > a.transp + a.carg ? b : a);
+      if (m.tipo === 'C') m.carg += dif; else m.transp += dif;
+    } else if (Math.abs(dif) > 0.5) {
+      propias.push({ ...base, tipo: 'A', predio: SIN_DET, planta: SIN_DET, um: '', cant: 0, sem: lunesGuia(pf, null), numSem: Number(pf.semana) || 0,
+        transp: dif, carg: 0, cantCarg: 0, tarifa: 0, viaje: '' });
+    }
+    out.push(...propias);
+  });
+  return out;
+}
+
+/* Agrupa filas y calcula los indicadores del grupo */
+function medir(filas, um) {
+  const m = { neto: 0, transp: 0, carg: 0, cantCarg: 0, vol: {}, netoFact: 0, tUm: 0, tarifas: new Set() };
+  const viajes = new Set();
+  filas.forEach(f => {
+    m.transp += f.transp; m.carg += f.carg; m.cantCarg += f.cantCarg;
+    if (f.fact) m.netoFact += f.transp + f.carg;
+    if (f.tipo === 'F') {
+      viajes.add(f.viaje); m.vol[f.um] = (m.vol[f.um] || 0) + f.cant;
+      if (f.um === um) { m.tUm += f.transp; if (f.tarifa) m.tarifas.add(Math.round(f.tarifa)); }
+    }
+  });
+  m.neto = m.transp + m.carg; m.viajes = viajes.size; m.q = m.vol[um] || 0;
+  m.porUm = m.q ? m.tUm / m.q : null;                    // transporte por unidad
+  m.cargUm = m.cantCarg ? m.carg / m.cantCarg : null;    // carguío por unidad cargada
+  const vu = new Set(filas.filter(f => f.tipo === 'F' && f.um === um).map(f => f.viaje)).size;
+  m.carga = vu ? m.q / vu : null;
+  return m;
+}
+function agrupar(filas, clave, um) {
+  const g = new Map();
+  filas.forEach(f => { const k = clave(f); if (!g.has(k)) g.set(k, []); g.get(k).push(f); });
+  return [...g].map(([k, fs]) => ({ k, fs, ...medir(fs, um) }));
+}
+const IND_DIMS = {
+  predio: { t: 'Predio de origen', f: f => f.predio, filtro: 'i-predio' },
+  planta: { t: 'Planta de entrega', f: f => f.planta, filtro: 'i-planta' },
+  prov:   { t: 'Transportista', f: f => f.prov, filtro: 'i-prov' },
+  ruta:   { t: 'Ruta', f: f => f.predio + ' → ' + f.planta }
+};
+const indVal = id => document.getElementById(id).value;
+const fmtPeso = n => n === null || n === undefined ? '—' : (n < 0 ? '-$' : '$') + fmtMiles(Math.abs(n));
+const fmtMM = n => '$' + (n / 1e6).toLocaleString('es-CL', { maximumFractionDigits: 1 }) + ' MM';
+const fmtPct = n => n.toLocaleString('es-CL', { maximumFractionDigits: 1 }) + '%';
+const fmtVol = n => n.toLocaleString('es-CL', { maximumFractionDigits: n >= 1000 ? 0 : 1 });
+
+function opcionesInd(id, vals, todos, lbl) {
+  const s = document.getElementById(id), prev = s.value;
+  s.innerHTML = `<option value="TODAS">${todos}</option>` + vals.map(v => `<option value="${esc(v)}">${esc(lbl ? lbl(v) : v)}</option>`).join('');
+  if ([...s.options].some(o => o.value === prev)) s.value = prev;
+}
+function poblarPeriodoInd() {
+  const s = document.getElementById('i-per'), prev = s.value || 'U8';
+  const meses = [...document.getElementById('h-mes').options].map(o => o.value).filter(v => v !== 'TODAS');
+  s.innerHTML = '<option value="U4">Últimas 4 semanas</option><option value="U8">Últimas 8 semanas</option><option value="U12">Últimas 12 semanas</option><option value="TODO">Todo el historial</option>'
+    + meses.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+  s.value = [...s.options].some(o => o.value === prev) ? prev : 'U8';
+}
+function statusInd(msg, tipo) { const e = document.getElementById('st-i'); e.className = msg ? 'status ' + tipo : 'status'; e.textContent = msg; }
+
+async function cargarIndicadores(recargar) {
+  const tk = ++indToken, cont = document.getElementById('ind-cont');
+  try {
+    if (recargar) { statusInd('Actualizando historial…', 'info'); await cargarHistorial(); if (tk !== indToken) return; }
+    poblarPeriodoInd();
+    const per = indVal('i-per'), nSem = /^U\d+$/.test(per) ? Number(per.slice(1)) : 0;
+    let lista = historial, corte = '';
+    if (nSem) {
+      const ult = historial.reduce((m, p) => { const s = p.fechaHasta ? sumarDias(p.fechaHasta, -6) : p.fechaRef || ''; return s > m ? s : m; }, '');
+      if (ult) { corte = sumarDias(ult, -7 * (nSem - 1)); lista = historial.filter(p => (p.fechaHasta || p.fechaRef || '') >= corte); }
+    } else if (per !== 'TODO') lista = historial.filter(p => p.mes === per);
+    if (!lista.length) { indFilas = []; statusInd('', ''); cont.classList.add('hidden'); document.getElementById('ind-vacio').classList.remove('hidden'); return; }
+    const completas = [];
+    for (let i = 0; i < lista.length; i += 10) {
+      if (lista.slice(i).some(p => !detalleCache[p.folio])) statusInd('Cargando detalle ' + Math.min(i + 10, lista.length) + ' de ' + lista.length + ' proformas…', 'info');
+      completas.push(...await Promise.all(lista.slice(i, i + 10).map(p => obtenerProformaCompleta(p.folio))));
+      if (tk !== indToken) return; // se eligió otro período mientras cargaba
+    }
+    indFilas = filasIndicadores(completas).filter(f => !corte || !f.sem || f.sem >= corte);
+    statusInd('', '');
+    const uniq = k => [...new Set(indFilas.map(f => f[k]))].sort((a, b) => a.localeCompare(b, 'es'));
+    opcionesInd('i-predio', uniq('predio'), 'Todos'); opcionesInd('i-planta', uniq('planta'), 'Todas'); opcionesInd('i-prov', uniq('prov'), 'Todos');
+    renderIndicadores();
+  } catch (e) {
+    if (tk !== indToken) return;
+    // No dejar en pantalla cifras de otro período
+    cont.classList.add('hidden'); document.getElementById('ind-vacio').classList.add('hidden');
+    statusInd('No se pudieron cargar los indicadores: ' + e.message + (e.code === 'resource-exhausted' ? ' (se agotó la cuota diaria de lecturas de Firebase; prueba más tarde o con un período menor).' : ''), 'err');
+  }
+}
+
+function filtrarDesdeInd(id, v) { const s = document.getElementById(id); s.value = s.value === v ? 'TODAS' : v; renderIndicadores(); }
+function limpiarFiltrosInd() { ['i-predio', 'i-planta', 'i-prov'].forEach(id => document.getElementById(id).value = 'TODAS'); renderIndicadores(); }
+function verDimInd(d) { indDim = d; renderIndicadores(); }
+
+function renderIndicadores() {
+  ocultarTip();
+  const fp = indVal('i-predio'), fl = indVal('i-planta'), ft = indVal('i-prov');
+  const filas = indFilas.filter(f => (fp === 'TODAS' || f.predio === fp) && (fl === 'TODAS' || f.planta === fl) && (ft === 'TODAS' || f.prov === ft));
+  document.getElementById('i-limpiar').classList.toggle('hidden', fp === 'TODAS' && fl === 'TODAS' && ft === 'TODAS');
+  document.getElementById('ind-cont').classList.toggle('hidden', !filas.length);
+  document.getElementById('ind-vacio').classList.toggle('hidden', !!filas.length);
+  if (!filas.length) return;
+
+  // Unidad principal: la de mayor volumen de viajes (las unidades distintas no se suman entre sí)
+  const cu = {}; filas.forEach(f => { if (f.tipo === 'F') cu[f.um] = (cu[f.um] || 0) + 1; });
+  const um = Object.keys(cu).sort((a, b) => cu[b] - cu[a])[0] || 'MR';
+  const T = medir(filas, um), nPf = new Set(filas.map(f => f.folio)).size;
+  const otras = Object.entries(T.vol).filter(([k]) => k !== um).map(([k, v]) => fmtVol(v) + ' ' + k).join(' · ');
+  const tile = (l, v, s) => `<div class="card"><div class="cl" title="${esc(l)}">${esc(l)}</div><div class="cv">${v}</div><div class="cs">${s}</div></div>`;
+  document.getElementById('ind-kpi').innerHTML =
+    tile('Neto total', fmtPeso(T.neto), nPf + ' proforma(s)') +
+    tile('Viajes', fmtMiles(T.viajes), T.viajes ? fmtPeso(T.transp / T.viajes) + ' transporte por viaje' : 'solo carguío') +
+    tile(um + ' transportados', fmtVol(T.q), otras ? 'además ' + esc(otras) : (T.carga ? fmtD2(T.carga) + ' ' + esc(um) + ' por viaje' : '')) +
+    tile('Transporte por ' + um, fmtPeso(T.porUm), T.neto ? fmtPct(T.transp / T.neto * 100) + ' del neto' : '') +
+    tile('Carguío por unidad', fmtPeso(T.cargUm), T.carg ? fmtPeso(T.carg) + ' en total' : 'sin carguío') +
+    tile('Con factura', T.neto ? fmtPct(T.netoFact / T.neto * 100) : '—', fmtPeso(T.neto - T.netoFact) + ' sin factura');
+
+  // Evolución semanal
+  const sems = agrupar(filas.filter(f => f.sem), f => f.sem, um).sort((a, b) => a.k.localeCompare(b.k));
+  document.getElementById('ind-um-t').textContent = 'Transporte por ' + um + ' ($)';
+  graficoSemanas('ind-g1', sems, 'neto', um); graficoSemanas('ind-g2', sems, 'porUm', um);
+
+  // Ranking por dimensión
+  document.querySelectorAll('#ind-dims button').forEach(b => { b.classList.toggle('on', b.dataset.d === indDim); b.setAttribute('aria-pressed', b.dataset.d === indDim); });
+  const D = IND_DIMS[indDim], gs = agrupar(filas, D.f, um).sort((a, b) => b.neto - a.neto), max = Math.max(...gs.map(g => g.neto), 1);
+  const ruta = indDim === 'ruta';
+  const tarifa = g => { const t = [...g.tarifas].sort((a, b) => a - b); return !t.length ? '—' : t.length === 1 ? '$' + fmtMiles(t[0]) : `<span class="badge b-pend" title="Tarifas usadas: ${t.map(x => '$' + fmtMiles(x)).join(', ')}">$${fmtMiles(t[0])} a $${fmtMiles(t[t.length - 1])}</span>`; };
+  document.getElementById('ind-rank').innerHTML = `<table class="ftab itab"><thead><tr><th>${D.t}</th><th class="n">Neto</th><th class="n">% neto</th><th class="n">Viajes</th><th class="n">${esc(um)}</th><th class="n">${esc(um)}/viaje</th><th class="n">Transp. $/${esc(um)}</th>${ruta ? '<th class="n">Tarifa</th>' : '<th class="n">Carguío</th>'}</tr></thead><tbody>
+    ${gs.map(g => `<tr><td class="inom">${D.filtro && g.k !== '' ? `<button class="ilink" data-f="${D.filtro}" data-v="${esc(g.k)}" title="Filtrar por ${esc(g.k)}">${esc(g.k)}</button>` : esc(g.k)}<div class="ibar"><i style="width:${Math.max(0, g.neto / max * 100).toFixed(1)}%"></i></div></td>
+      <td class="n"><b>${fmtPeso(g.neto)}</b></td><td class="n">${T.neto ? fmtPct(g.neto / T.neto * 100) : '—'}</td><td class="n">${fmtMiles(g.viajes)}</td><td class="n">${g.q ? fmtVol(g.q) : '—'}</td><td class="n">${g.carga ? fmtD2(g.carga) : '—'}</td><td class="n">${fmtPeso(g.porUm)}</td><td class="n">${ruta ? tarifa(g) : g.carg ? fmtPeso(g.carg) : '—'}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td>Total</td><td class="n">${fmtPeso(T.neto)}</td><td class="n">100%</td><td class="n">${fmtMiles(T.viajes)}</td><td class="n">${fmtVol(T.q)}</td><td class="n">${T.carga ? fmtD2(T.carga) : '—'}</td><td class="n">${fmtPeso(T.porUm)}</td><td class="n">${ruta ? '' : fmtPeso(T.carg)}</td></tr></tfoot></table>`;
+
+  // Matriz predio × planta
+  const fv = filas.filter(f => f.tipo === 'F' && f.um === um);
+  const ord = k => agrupar(fv, f => f[k], um).sort((a, b) => b.q - a.q);
+  const P = ord('predio'), L = ord('planta'), celdas = new Map(agrupar(fv, f => f.predio + '||' + f.planta, um).map(c => [c.k, c]));
+  const mx = Math.max(...[...celdas.values()].map(c => c.q), 1);
+  document.getElementById('ind-mat-t').textContent = um + ' por predio y planta';
+  document.getElementById('ind-mat').innerHTML = !fv.length ? '<div class="empty">Sin viajes para los filtros elegidos.</div>' : `<table class="ftab itab imat"><thead><tr><th>Predio</th>${L.map(l => `<th class="n">${esc(l.k)}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
+    ${P.map(p => `<tr><td class="inom">${esc(p.k)}</td>${L.map(l => { const c = celdas.get(p.k + '||' + l.k); return c ? `<td class="n" style="background:rgba(234,140,42,${(0.08 + 0.47 * c.q / mx).toFixed(2)})"><b>${fmtVol(c.q)}</b><small>${fmtPeso(c.porUm)}/${esc(um)}</small></td>` : '<td class="n v">·</td>'; }).join('')}<td class="n"><b>${fmtVol(p.q)}</b></td></tr>`).join('')}
+    </tbody><tfoot><tr><td>Total</td>${L.map(l => `<td class="n">${fmtVol(l.q)}</td>`).join('')}<td class="n">${fmtVol(T.q)}</td></tr></tfoot></table>`;
+
+  const sd = filas.filter(f => f.tipo === 'A');
+  document.getElementById('ind-nota').innerHTML = 'Valores netos, sin IVA. No incluye fletes ni carguíos de La Cabaña, porque no pasan por proforma. El carguío incluido en la tarifa del transportista se cuenta como carguío, no como transporte.'
+    + (sd.length ? ` <b>${sd.length}</b> proforma(s) no cuadran con el detalle de sus guías: la diferencia (${fmtPeso(sd.reduce((a, f) => a + f.transp, 0))}) aparece como "${SIN_DET}". Folios: ${[...new Set(sd.map(f => f.folio))].slice(0, 15).join(', ')}${sd.length > 15 ? '…' : ''}.` : '');
+}
+
+function graficoSemanas(id, sems, campo, um) {
+  const el = document.getElementById(id), W = Math.max(280, el.clientWidth || 480), H = 200, ml = 50, mr = 12, mt = 20, mb = 24;
+  const apilado = campo === 'neto', val = s => apilado ? s.neto : s.porUm;
+  const vals = sems.map(val).filter(v => v !== null);
+  if (!vals.length) { el.innerHTML = '<div class="empty">Sin datos.</div>'; return; }
+  const top = Math.max(...vals, 1), bruto = top / 4, e = Math.pow(10, Math.floor(Math.log10(bruto)));
+  const paso = [1, 2, 2.5, 5, 10].map(k => k * e).find(k => k >= bruto), n = Math.ceil(top / paso - 1e-9), max = paso * n;
+  const x = i => ml + (W - ml - mr) * (i + 0.5) / sems.length, y = v => mt + (H - mt - mb) * (1 - v / max);
+  const eje = v => max >= 1e6 ? (v / 1e6).toLocaleString('es-CL', { maximumFractionDigits: 1 }) : fmtMiles(v);
+  const cada = Math.ceil(sems.length / Math.floor((W - ml - mr) / 34));
+  let g = '';
+  for (let i = 0; i <= n; i++) g += `<line x1="${ml}" x2="${W - mr}" y1="${y(paso * i)}" y2="${y(paso * i)}" stroke="#e7e5e4"/><text x="${ml - 7}" y="${y(paso * i) + 4}" text-anchor="end">${eje(paso * i)}</text>`;
+  const bw = Math.min(24, (W - ml - mr) / sems.length * 0.62), y0 = y(0);
+  const barra = (cx, y1, y2, col, red) => { const h = y2 - y1; if (h <= 0.3) return ''; const r = red ? Math.min(4, h, bw / 2) : 0, a = cx - bw / 2, b = cx + bw / 2; return `<path fill="${col}" d="M${a},${y2}V${y1 + r}Q${a},${y1} ${a + r},${y1}H${b - r}Q${b},${y1} ${b},${y1 + r}V${y2}Z"/>`; };
+  if (apilado) sems.forEach((s, i) => {
+    const yt = y(Math.max(0, s.transp)), yc = y(Math.max(0, s.neto)), hayC = yt - yc > 2.5;
+    g += barra(x(i), yt, y0, IND_COL.transp, !hayC) + (hayC ? barra(x(i), yc, yt - 2, IND_COL.carg, true) : '');
+  });
+  else {
+    let d = '', previo = false;
+    sems.forEach((s, i) => { if (val(s) === null) { previo = false; return; } d += (previo ? 'L' : 'M') + x(i) + ',' + y(val(s)); previo = true; });
+    g += `<path d="${d}" fill="none" stroke="${IND_COL.transp}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    sems.forEach((s, i) => { if (val(s) !== null) g += `<circle cx="${x(i)}" cy="${y(val(s))}" r="4.5" fill="${IND_COL.transp}" stroke="#fff" stroke-width="2"/>`; });
+  }
+  const u = sems.length - 1;
+  if (val(sems[u]) !== null) g += `<text class="fin" x="${Math.min(x(u), W - 26)}" y="${y(val(sems[u])) - 9}" text-anchor="middle">${apilado && max >= 1e6 ? eje(val(sems[u])) : fmtMiles(val(sems[u]))}</text>`;
+  sems.forEach((s, i) => {
+    if ((u - i) % cada === 0) g += `<text x="${x(i)}" y="${H - 7}" text-anchor="middle">S${s.fs[0].numSem}</text>`;
+    const [yy, mm, dd] = s.k.split('-');
+    const tip = `Semana ${s.fs[0].numSem} (lunes ${dd}-${mm}-${yy})\n` + (apilado ? `Transporte: ${fmtPeso(s.transp)}\nCarguío: ${fmtPeso(s.carg)}\nNeto: ${fmtPeso(s.neto)}` : `Transporte: ${fmtPeso(s.porUm)} por ${um}\n${fmtVol(s.q)} ${um} en ${s.viajes} viaje(s)`);
+    const an = (W - ml - mr) / sems.length;
+    g += `<rect class="hit" x="${x(i) - an / 2}" y="${mt - 14}" width="${an}" height="${H - mt - mb + 14}" fill="transparent" tabindex="0" role="img" aria-label="${esc(tip)}" data-tip="${esc(tip)}"/>`;
+  });
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+
+function ocultarTip() { document.getElementById('ind-tip').style.display = 'none'; }
+(function () {
+  const sec = document.getElementById('sec-ind'), tip = document.getElementById('ind-tip');
+  const ver = e => {
+    const t = e.target.closest && e.target.closest('[data-tip]');
+    if (!t) { ocultarTip(); return; }
+    tip.textContent = t.dataset.tip; tip.style.display = 'block';
+    const r = t.getBoundingClientRect(), w = tip.offsetWidth;
+    tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+    tip.style.top = Math.max(8, r.top - tip.offsetHeight + 8) + 'px';
+  };
+  ['mouseover', 'focusin', 'click'].forEach(ev => sec.addEventListener(ev, ver));
+  sec.addEventListener('mouseleave', ocultarTip);
+  window.addEventListener('scroll', ocultarTip, { passive: true });
+  document.getElementById('ind-rank').addEventListener('click', e => { const b = e.target.closest('.ilink'); if (b) filtrarDesdeInd(b.dataset.f, b.dataset.v); });
+  let t, ancho = innerWidth;
+  window.addEventListener('resize', () => { if (innerWidth === ancho) return; ancho = innerWidth; clearTimeout(t); t = setTimeout(() => { if (!sec.classList.contains('hidden') && indFilas.length) renderIndicadores(); }, 150); });
+})();
 
 /* ═══════════════ FACTURAS ═══════════════ */
 function actualizarBadge() {

@@ -9,6 +9,7 @@ App web (HTML único) para generar proformas de flete desde el Excel semanal, co
 - **Folio automático**: correlativo desde el último registrado. En la vista previa se muestra como *provisional*; el número definitivo se reserva al guardar (transacción, sin choques entre usuarios).
 - **Guardado manual**: botón "Guardar" con confirmación. Puedes desmarcar proformas para revisar tarifas antes.
 - **Historial**: filtros por mes, semana, estado de factura y texto. Ver, imprimir, PDF, registrar factura y eliminar.
+- **Indicadores**: neto, viajes, volumen, transporte y carguío por unidad, evolución semanal y detalle por predio, planta, transportista y ruta. Se calcula desde el detalle guardado (una lectura de Firestore por proforma del período, la primera vez en cada sesión).
 - **Eliminar**: borra la proforma y libera sus registros para volver a cargarlos. Si era el último folio, el número se reutiliza.
 - **Facturas**: al ingresar se piden las facturas faltantes de proformas cuya semana comienza desde el **01-10-2026** (`FECHA_CORTE_FACTURA`). Las anteriores se pueden registrar desde el historial con el botón 🧾.
 - **Informe Guías a Digitar**, **Resumen PDF** y **Excel con folios** (descarga el mismo Excel con la columna N° PROF completada).
