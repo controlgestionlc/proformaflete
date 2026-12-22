@@ -1305,7 +1305,12 @@ function construirProforma(rows, fecha, mesDefault) {
   // Líneas CARGUIO: GLOSA + VALOR CARGUI + DESDE-HASTA
   const cgmap = {};
   rowsCarguio.forEach(r => {
-    const glosaBase = str(r['GLOSA']) || 'CARGUÍO';
+    // Glosa con el predio donde se ejecutó el carguío: "CARGUIO EN PREDIO <nombre>, ROL <rol>"
+    let glosaBase = str(r['GLOSA']) || 'CARGUIO';
+    const predio = str(r['Descrip. Predio']) || str(r['PREDIO 2']), rol = str(r['Rol Predio']) || str(r['ROL']);
+    if ((predio || rol) && !/PREDIO|ROL/i.test(glosaBase)) {
+      glosaBase += ' EN PREDIO ' + [predio, rol ? 'ROL ' + rol : ''].filter(Boolean).join(', ');
+    }
     const desdeHasta = str(r['DESDE-HASTA']);
     const um = str(r['UM']) || 'CARGUÍO';
     const cant = num_(r['MR Recep.']);
@@ -2233,7 +2238,7 @@ function resolverConf(v) {
 /* ═══════════════ RENDER DOCUMENTO PROFORMA ═══════════════ */
 function renderPF(pf) {
   const semTxt = esc(semTxtLargo(pf)) + (pf.semanaRango ? ' &nbsp;·&nbsp; ' + esc(pf.semanaRango) : '');
-  const esLineaCarguioFn = l => l.um === 'CARGUIO' || l.glosa === 'CARGUÍO' || l.glosa === 'CARGUIO';
+  const esLineaCarguioFn = l => /^CARGU[IÍ]O/i.test(l.um || '') || /^CARGU[IÍ]O/i.test(l.glosa || '');
   const lineas = pf.lineas || [];
 
   const filas = lineas.map(l => {
