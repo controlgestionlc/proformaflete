@@ -742,6 +742,18 @@ async function leerSupervisores(files) {
         if (hdr.includes('MR Recep.') && hdr.some(h => h.toUpperCase() === 'PROVEEDOR') && hdr.some(h => /VALOR FLETE/i.test(h))) { esBase = true; return; }
         const cGD = hdr.map((h, j) => esGD(h) && !esGMM(h) ? j : -1).filter(j => j >= 0);
         const cGMM = hdr.map((h, j) => esGMM(h) ? j : -1).filter(j => j >= 0);
+        // Si el encabezado no dice "GMM" (N° recepción, folio, columna sin nombre…), se detecta por contenido:
+        // columna de números enteros de 6 a 8 dígitos que no sea guía, fecha, patente ni volumen
+        if (!cGMM.length) {
+          const datos = aoa.slice(hi + 1).filter(r => r.some(c => str(c) !== ''));
+          hdr.forEach((h, j) => {
+            if (cGD.includes(j) || /FECHA|PATENTE|CAMI|RUT|M3|MR|VOL|VALOR|TARIFA|NETO|TOTAL/i.test(h)) return;
+            const vals = datos.map(r => str(r[j])).filter(Boolean);
+            if (vals.length < 1) return;
+            const ok = vals.filter(v => /^\d{6,8}$/.test(v.replace(/\.0+$/, '').replace(/[.\s]/g, ''))).length;
+            if (ok / vals.length >= 0.8) cGMM.push(j);
+          });
+        }
         const col = re => hdr.findIndex(h => re.test(h));
         const cFecha = col(/FECHA/i), cCam = col(/CAMI|PATENTE/i), cProv = col(/TRANSP|PROVEEDOR|FLETERO/i), cFaena = col(/FAENA|PREDIO|ROL|ORIGEN/i);
         const val = (row, j) => j >= 0 ? str(row[j]) : '';
@@ -839,10 +851,20 @@ function renderCruce() {
 }
 
 // Marca r._faena en cada fila de la base de planta
+/* Cruce en cascada: 1° por N° de guía de despacho; si no aparece, 2° por GMM.
+   Si calza por GMM pero el supervisor anotó otra guía, queda marcado como posible error de digitación. */
 function aplicarFiltroFaenas() {
   const tieneNum = r => Number(str(r['N° PROF'])) > 0; // ya emitida antes: se respeta
+  const gdPorGmm = new Map();
+  supFilas.forEach(f => f.gmms.forEach(m => { if (!gdPorGmm.has(m)) gdPorGmm.set(m, f.gd); }));
   rawRows.forEach(r => {
-    const informada = !!supGD && (supGD.has(normNum(r['NºG/D'])) || supGMM.has(normNum(r['NºGMM'])));
+    r._cruce = ''; r._gdSup = '';
+    if (supGD) {
+      const gd = normNum(r['NºG/D']), gmm = normNum(r['NºGMM']);
+      if (gd && supGD.has(gd)) r._cruce = 'GD';
+      else if (gmm && supGMM.has(gmm)) { r._cruce = 'GMM'; r._gdSup = gdPorGmm.get(gmm) || ''; }
+    }
+    const informada = !!r._cruce;
     r._noInformada = !!supGD && !informada;
     if (tieneNum(r) || r._gen) { r._faena = true; return; }
     // Las líneas de carguío usan guías ficticias: nunca están en un informe de supervisor
@@ -883,13 +905,31 @@ function renderNoInformadas() {
     <h4 style="color:var(--gl)">📝 Marcadas para proforma sin informe de supervisor (${lista.length})${semFilt !== 'TODAS' ? ' · semana ' + esc(semFilt) : ''}</h4>
     <div>Se incluyen igual porque en el Excel tienen PROFORMA = SI. Revisa que correspondan a faenas propias.</div>
     <div style="overflow:auto;max-height:220px;margin-top:8px;"><table class="ftab">
-      <thead><tr><th>Transportista</th><th>Sem.</th><th style="text-align:right">Guías</th><th>N° G/D</th><th>Predio → Destino</th><th style="text-align:right">MR</th></tr></thead>
+      <thead><tr><th>Transportista</th><th>Sem.</th><th style="text-align:right">Guías</th><th>N° G/D</th><th>Predio → Destino</th><th style="text-align:right">MR</th><th>¿Digitada como?</th></tr></thead>
       <tbody>${Object.entries(porProv).sort().map(([p, rs]) => `<tr><td>${esc(p)}</td>
         <td>${esc([...new Set(rs.map(r => str(r['SEMANA'])))].join(', '))}</td><td style="text-align:right">${rs.length}</td>
         <td>${esc(rs.slice(0, 8).map(r => str(r['NºG/D'])).join(', '))}${rs.length > 8 ? '…' : ''}</td>
         <td>${esc([...new Set(rs.map(r => str(r['Descrip. Predio']) + ' → ' + str(r['Nombre Destino'])))].slice(0, 2).join('; '))}</td>
-        <td style="text-align:right">${fmtD2(rs.reduce((a, r) => a + num_(r['MR Recep.']), 0))}</td></tr>`).join('')}</tbody></table></div>
+        <td style="text-align:right">${fmtD2(rs.reduce((a, r) => a + num_(r['MR Recep.']), 0))}</td>
+        <td>${esc(rs.map(r => { const f = sugerenciaDigitacion(r); return f ? normNum(r['NºG/D']) + ' → ' + (f.gd || f.gmm) : ''; }).filter(Boolean).join(', '))}</td></tr>`).join('')}</tbody></table></div>
   </div>`;
+}
+
+// ¿Dos números difieren en un solo dígito o en dos dígitos vecinos invertidos? (error típico de digitación)
+function numParecido(a, b) {
+  if (!a || !b || a === b || a.length !== b.length) return false;
+  const d = [];
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { d.push(i); if (d.length > 2) return false; }
+  if (d.length === 1) return true;
+  return d.length === 2 && d[1] === d[0] + 1 && a[d[0]] === b[d[1]] && a[d[1]] === b[d[0]];
+}
+const normPat = v => str(v).toUpperCase().replace(/[^A-Z0-9]/g, '');
+// Para una fila de planta sin informe, busca en las guías de supervisores no encontradas una parecida
+function sugerenciaDigitacion(r) {
+  const gd = normNum(r['NºG/D']), gmm = normNum(r['NºGMM']), pat = normPat(r['Camión/ Carro']);
+  const cands = supFaltantes.filter(f => numParecido(gd, f.gd) || numParecido(gmm, f.gmm));
+  if (!cands.length) return null;
+  return cands.find(f => pat && normPat(f.camion) === pat) || cands[0];
 }
 
 function renderSupFaltantes() {
@@ -906,20 +946,45 @@ function renderSupFaltantes() {
     vistos.add(k);
     supFaltantes.push(f);
   });
+  // Posible fila de planta para cada guía no encontrada (número parecido)
+  const sinInforme = rawRows.filter(r => r._noInformada && !r._gen && str(r['CONCEPTO']).toUpperCase() !== 'CARGUIO');
+  supFaltantes.forEach(f => {
+    const c = sinInforme.filter(r => numParecido(f.gd, normNum(r['NºG/D'])) || numParecido(f.gmm, normNum(r['NºGMM'])));
+    const r = c.find(x => f.camion && normPat(x['Camión/ Carro']) === normPat(f.camion)) || c[0];
+    f.posible = r ? normNum(r['NºG/D']) + (r['NºGMM'] ? ' (GMM ' + normNum(r['NºGMM']) + ')' : '') : '';
+  });
+
+  // Recepciones que calzaron por GMM, pero el supervisor anotó otro N° de guía
+  const porGmm = rawRows.filter(r => r._cruce === 'GMM' && enTrabajo(r) && !r._gen && !r._dupDB
+    && r._gdSup !== normNum(r['NºG/D']));
+  let html = '';
+  if (porGmm.length) {
+    html += `<div class="dup-box" style="border-left-color:var(--ga)">
+    <h4 style="color:var(--gl)">✏️ Guías reconocidas por GMM con N° de guía distinto en el informe (${porGmm.length})</h4>
+    <div>No se encontró el N° de guía, pero sí la GMM. Se incluyen en las proformas. Revisa el informe del supervisor: probable error de digitación.</div>
+    <div style="overflow:auto;max-height:220px;margin-top:8px;"><table class="ftab">
+      <thead><tr><th>GMM</th><th>G/D en planta</th><th>G/D en informe</th><th>Fecha</th><th>Transportista</th><th>Camión</th></tr></thead>
+      <tbody>${porGmm.map(r => `<tr><td>${esc(normNum(r['NºGMM']))}</td><td><b>${esc(normNum(r['NºG/D']))}</b></td>
+        <td style="color:var(--rd,#c0392b)"><b>${esc(r._gdSup || '(vacía)')}</b></td><td>${esc(str(r['Fecha Ing']))}</td>
+        <td>${esc(str(r['PROVEEDOR']))}</td><td>${esc(str(r['Camión/ Carro']))}</td></tr>`).join('')}</tbody></table></div>
+  </div>`;
+  }
   if (!supFaltantes.length) {
-    panel.innerHTML = `<div class="dup-box okb"><h4>✓ Informe de supervisores completo</h4>Todas las guías informadas (${supFilas.length}) están en la base de planta.</div>`;
+    panel.innerHTML = html + `<div class="dup-box okb"><h4>✓ Informe de supervisores completo</h4>Todas las guías informadas (${supFilas.length}) están en la base de planta.</div>`;
     return;
   }
+  const nPos = supFaltantes.filter(f => f.posible).length;
   const filas = supFaltantes.slice(0, 80).map(f => `<tr>
     <td><b>${esc(f.gd || '—')}</b></td><td>${esc(f.gmm || '—')}</td><td>${esc(f.fecha || '')}</td>
     <td>${esc(f.prov || '')}</td><td>${esc(f.camion || '')}</td><td>${esc(f.faena || '')}</td>
+    <td>${f.posible ? '<b style="color:var(--gl)">¿' + esc(f.posible) + '?</b>' : ''}</td>
     <td style="color:var(--mu)">${esc(f.archivo)}${f.hoja ? ' · ' + esc(f.hoja) : ''}</td></tr>`).join('');
-  panel.innerHTML = `<div class="dup-box" style="border-left-color:var(--ga)">
+  panel.innerHTML = html + `<div class="dup-box" style="border-left-color:var(--ga)">
     <h4 style="color:var(--gl)">🔎 Guías informadas por supervisores que no están en la base de planta (${supFaltantes.length})</h4>
-    <div>Pueden ser recepciones que aún no llegan a la base, de otra semana, o números mal digitados. No se incluyen en las proformas.</div>
+    <div>No calzan ni por N° de guía ni por GMM. Pueden ser recepciones que aún no llegan a la base, de otra semana, o números mal digitados. No se incluyen en las proformas.${nPos ? ` <b>${nPos}</b> tiene(n) una guía parecida en planta (columna "Posible en planta"): revísalas.` : ''}</div>
     <div style="overflow:auto;max-height:260px;margin-top:8px;">
-      <table class="ftab"><thead><tr><th>N° G/D</th><th>GMM</th><th>Fecha</th><th>Transportista</th><th>Camión</th><th>Faena</th><th>Origen</th></tr></thead>
-      <tbody>${filas}${supFaltantes.length > 80 ? '<tr><td colspan="7">… y ' + (supFaltantes.length - 80) + ' más (ver Excel)</td></tr>' : ''}</tbody></table>
+      <table class="ftab"><thead><tr><th>N° G/D</th><th>GMM</th><th>Fecha</th><th>Transportista</th><th>Camión</th><th>Faena</th><th>Posible en planta</th><th>Origen</th></tr></thead>
+      <tbody>${filas}${supFaltantes.length > 80 ? '<tr><td colspan="8">… y ' + (supFaltantes.length - 80) + ' más (ver Excel)</td></tr>' : ''}</tbody></table>
     </div>
     <button class="tbtn" style="margin-top:8px;" onclick="descargarSupFaltantes()">⬇ Descargar Excel</button>
   </div>`;
@@ -927,8 +992,8 @@ function renderSupFaltantes() {
 
 function descargarSupFaltantes() {
   if (!supFaltantes.length) return;
-  const aoa = [['N° G/D', 'GMM', 'Fecha', 'Transportista', 'Camión', 'Faena', 'Archivo', 'Hoja']]
-    .concat(supFaltantes.map(f => [f.gd, f.gmm, f.fecha, f.prov, f.camion, f.faena, f.archivo, f.hoja]));
+  const aoa = [['N° G/D', 'GMM', 'Fecha', 'Transportista', 'Camión', 'Faena', 'Posible en planta', 'Archivo', 'Hoja']]
+    .concat(supFaltantes.map(f => [f.gd, f.gmm, f.fecha, f.prov, f.camion, f.faena, f.posible || '', f.archivo, f.hoja]));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'No encontradas');
   XLSX.writeFile(wb, 'Guias_supervisores_no_encontradas_' + fmtFecha(new Date()) + '.xlsx');
